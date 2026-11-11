@@ -1,0 +1,11 @@
+# Caddy obtiene y renueva solo el certificado HTTPS (Let's Encrypt).
+# DOMINIO se define en .env.prod, por ejemplo: complejojya.com
+{$DOMINIO} {
+	encode zstd gzip
+	reverse_proxy web:80
+}
+
+# Si prefieres que «www» lleve al dominio principal, quita los comentarios:
+# www.{$DOMINIO} {
+# 	redir https://{$DOMINIO}{uri} permanent
+# }

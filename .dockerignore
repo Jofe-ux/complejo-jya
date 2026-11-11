@@ -1,0 +1,10 @@
+# El contexto de la imagen del sitio es la raíz del proyecto: se deja fuera todo lo que no hace falta.
+.env
+.env.*
+backups/
+backend/
+**/node_modules
+**/dist
+.git
+docs/
+scripts/
