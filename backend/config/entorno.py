@@ -46,3 +46,28 @@ def base_de_datos(env) -> dict:
         config["DISABLE_SERVER_SIDE_CURSORS"] = True
         config["OPTIONS"]["prepare_threshold"] = None
     return config
+
+
+def _items(texto) -> list[str]:
+    return [x.strip() for x in (texto or "").split(",") if x.strip()]
+
+
+def origenes(texto) -> list[str]:
+    """Orígenes permitidos (CORS / CSRF): «https://sitio.com». Tolera una barra o una ruta al final (se descartan)."""
+    salida = []
+    for item in _items(texto):
+        p = urlparse(item if "://" in item else f"https://{item}")
+        origen = f"{p.scheme}://{p.netloc}" if p.netloc else item.rstrip("/")
+        if origen not in salida:
+            salida.append(origen)
+    return salida
+
+
+def hosts(texto) -> list[str]:
+    """Nombres de host permitidos: «sitio.com». Tolera que se pegue con https:// o con una barra al final."""
+    salida = []
+    for item in _items(texto):
+        host = (urlparse(item).hostname if "://" in item else item.split("/")[0]) or item
+        if host not in salida:
+            salida.append(host)
+    return salida

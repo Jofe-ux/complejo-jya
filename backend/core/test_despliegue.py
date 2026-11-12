@@ -11,7 +11,7 @@ from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 from PIL import Image
 
-from config.entorno import base_de_datos
+from config.entorno import base_de_datos, hosts, origenes
 from core.almacenamiento import CloudinaryStorage
 from core.models import ConfiguracionComplejo
 from reservas import servicios
@@ -43,6 +43,23 @@ class BaseDeDatosTests(SimpleTestCase):
         for mala in ("mysql://u:p@h/db", "esto no es una url", "postgresql://u:p@host", "postgresql:///db"):
             with self.assertRaises(ImproperlyConfigured, msg=mala):
                 base_de_datos({"DATABASE_URL": mala})
+
+
+class VariablesTolerantesTests(SimpleTestCase):
+    """Un descuido al pegar las direcciones (barra final, https://) no debe impedir que el servidor arranque."""
+
+    def test_origenes_sin_barra_ni_ruta(self):
+        self.assertEqual(origenes("https://complejo-jya.vercel.app/"), ["https://complejo-jya.vercel.app"])
+        self.assertEqual(origenes("https://a.com/ruta/x, https://b.com , https://a.com"), ["https://a.com", "https://b.com"])
+        self.assertEqual(origenes("http://localhost:5173"), ["http://localhost:5173"])
+        self.assertEqual(origenes(""), [])
+        self.assertEqual(origenes(None), [])
+
+    def test_hosts_sin_esquema_ni_barra(self):
+        self.assertEqual(hosts("complejo-jya-api.onrender.com"), ["complejo-jya-api.onrender.com"])
+        self.assertEqual(hosts("https://complejo-jya-api.onrender.com/"), ["complejo-jya-api.onrender.com"])
+        self.assertEqual(hosts("a.com/algo, b.com,a.com"), ["a.com", "b.com"])
+        self.assertEqual(hosts(None), [])
 
 
 class CrearAdminTests(TestCase):

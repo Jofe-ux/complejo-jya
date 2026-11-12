@@ -4,7 +4,7 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
-from .entorno import base_de_datos
+from .entorno import base_de_datos, hosts, origenes
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -21,7 +21,7 @@ def _bool(nombre: str, defecto: bool) -> bool:
 # ── Entorno ────────────────────────────────────────────────────────────────
 DEBUG = _bool("DJANGO_DEBUG", False)
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-key")
-ALLOWED_HOSTS = _lista("DJANGO_ALLOWED_HOSTS")
+ALLOWED_HOSTS = hosts(os.environ.get("DJANGO_ALLOWED_HOSTS"))
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:5173").rstrip("/")  # para sitemap.xml
 
 if not DEBUG:
@@ -118,8 +118,8 @@ if os.environ.get("CLOUDINARY_URL"):
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ── Seguridad web ──────────────────────────────────────────────────────────
-CORS_ALLOWED_ORIGINS = _lista("CORS_ALLOWED_ORIGINS")
-CSRF_TRUSTED_ORIGINS = _lista("CSRF_TRUSTED_ORIGINS")
+CORS_ALLOWED_ORIGINS = origenes(os.environ.get("CORS_ALLOWED_ORIGINS"))
+CSRF_TRUSTED_ORIGINS = origenes(os.environ.get("CSRF_TRUSTED_ORIGINS"))
 
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
