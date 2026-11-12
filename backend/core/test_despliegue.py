@@ -11,7 +11,7 @@ from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 from PIL import Image
 
-from config.entorno import base_de_datos, hosts, origenes
+from config.entorno import base_de_datos, hosts, limpiar_cloudinary_url, origenes
 from core.almacenamiento import CloudinaryStorage
 from core.models import ConfiguracionComplejo
 from reservas import servicios
@@ -60,6 +60,29 @@ class VariablesTolerantesTests(SimpleTestCase):
         self.assertEqual(hosts("https://complejo-jya-api.onrender.com/"), ["complejo-jya-api.onrender.com"])
         self.assertEqual(hosts("a.com/algo, b.com,a.com"), ["a.com", "b.com"])
         self.assertEqual(hosts(None), [])
+
+
+class CloudinaryUrlTests(SimpleTestCase):
+    BUENA = "cloudinary://123456789012345:AbCdEfGh_ijklMNOP-qrst@mi-nube"
+
+    def test_vacia_significa_sin_cloudinary(self):
+        self.assertEqual(limpiar_cloudinary_url(None), "")
+        self.assertEqual(limpiar_cloudinary_url("   "), "")
+
+    def test_valida_se_deja_igual(self):
+        self.assertEqual(limpiar_cloudinary_url(self.BUENA), self.BUENA)
+
+    def test_corrige_los_descuidos_tipicos_al_copiarla(self):
+        for sucia in (f"CLOUDINARY_URL={self.BUENA}", f' "{self.BUENA}" ', f"'{self.BUENA}'", f"{self.BUENA}\n",
+                      f'CLOUDINARY_URL="{self.BUENA}"'):
+            self.assertEqual(limpiar_cloudinary_url(sucia), self.BUENA, sucia)
+
+    def test_invalida_da_error_claro_sin_mostrar_la_clave(self):
+        for mala in ("cloudinary://<your_api_key>:<your_api_secret>@mi-nube", "https://cloudinary.com/x",
+                     "cloudinary://solo-nube", "123456789012345:secreto@mi-nube", "cloudinary://123:abc mi-nube"):
+            with self.assertRaises(ImproperlyConfigured, msg=mala) as cm:
+                limpiar_cloudinary_url(mala)
+            self.assertNotIn("secreto", str(cm.exception))
 
 
 class CrearAdminTests(TestCase):

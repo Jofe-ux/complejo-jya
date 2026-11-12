@@ -4,7 +4,7 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
-from .entorno import base_de_datos, hosts, origenes
+from .entorno import base_de_datos, hosts, limpiar_cloudinary_url, origenes
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -109,7 +109,9 @@ MEDIA_ROOT = BASE_DIR / "media"
 # Imágenes subidas (logo, fotos, QR, comprobantes…):
 # - Con CLOUDINARY_URL se guardan en Cloudinary (necesario en hostings cuyo disco se borra, como Render gratis).
 # - Sin ella, en la carpeta media/ (desarrollo con Docker o un servidor propio).
-if os.environ.get("CLOUDINARY_URL"):
+_cloudinary = limpiar_cloudinary_url(os.environ.get("CLOUDINARY_URL"))
+if _cloudinary:
+    os.environ["CLOUDINARY_URL"] = _cloudinary  # la librería de Cloudinary la lee de aquí al cargarse
     STORAGES = {
         "default": {"BACKEND": "core.almacenamiento.CloudinaryStorage"},
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},

@@ -71,3 +71,22 @@ def hosts(texto) -> list[str]:
         if host not in salida:
             salida.append(host)
     return salida
+
+
+def limpiar_cloudinary_url(texto) -> str:
+    """Devuelve la CLOUDINARY_URL lista para usar, o "" si no se definió.
+
+    Corrige los descuidos típicos al copiarla desde el panel de Cloudinary (comillas, espacios o el texto
+    «CLOUDINARY_URL=» delante). Si aun así no es válida, falla con un mensaje claro, sin mostrar la clave.
+    """
+    t = (texto or "").strip().strip("\"'").strip()
+    if t.upper().startswith("CLOUDINARY_URL="):
+        t = t.split("=", 1)[1].strip().strip("\"'").strip()
+    if not t:
+        return ""
+    if not t.startswith("cloudinary://") or "<" in t or ">" in t or " " in t or "@" not in t or t.count(":") < 2:
+        raise ImproperlyConfigured(
+            "CLOUDINARY_URL no es válida. Debe verse así: cloudinary://API_KEY:API_SECRET@NOMBRE_DE_NUBE "
+            "(sin los símbolos < >, sin comillas ni espacios, y sin «CLOUDINARY_URL=» delante)."
+        )
+    return t

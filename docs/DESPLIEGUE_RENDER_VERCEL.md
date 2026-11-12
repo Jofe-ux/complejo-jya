@@ -42,11 +42,11 @@ Orden recomendado: **Neon → Cloudinary → Render → Vercel → ajustes final
 | Variable | Valor |
 |---|---|
 | `DJANGO_SECRET_KEY` | una clave larga y aleatoria (ver abajo) |
-| `DJANGO_ALLOWED_HOSTS` | `complejo-jya-api.onrender.com` (tu dirección real de Render, sin `https://`) |
+| `DJANGO_ALLOWED_HOSTS` | `complejo-jya-api.onrender.com,complejo-jya.vercel.app` (tu dirección de Render **y** la de Vercel, separadas por coma, sin `https://`; con dominio propio, agrégalo también). Sin la de Vercel, el ícono del sitio y la imagen al compartir dan error 400 |
 | `DJANGO_BEHIND_PROXY` | `1` |
 | `NUM_PROXIES` | `1` |
 | `DATABASE_URL` | la cadena de **Neon** (paso 1) |
-| `CLOUDINARY_URL` | la cadena de **Cloudinary** (paso 2) |
+| `CLOUDINARY_URL` | solo el valor: `cloudinary://API_KEY:API_SECRET@NOMBRE_DE_NUBE`. **Sin** `CLOUDINARY_URL=` delante, sin `< >`, sin comillas ni espacios |
 | `SITE_URL` | `https://TU-PROYECTO.vercel.app` (provisional, se ajusta en el paso 6) |
 | `CORS_ALLOWED_ORIGINS` | `https://TU-PROYECTO.vercel.app` (igual) |
 | `CSRF_TRUSTED_ORIGINS` | `https://TU-PROYECTO.vercel.app` (igual) |
