@@ -2,6 +2,7 @@ import secrets
 
 from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.fields import DateTimeRangeField, RangeBoundary, RangeOperators
 from django.db import models
 from django.db.models import Func, Q
@@ -138,3 +139,40 @@ class EventoReserva(models.Model):
 
     def __str__(self):
         return f"{self.reserva.codigo} · {self.accion}"
+
+
+class ReservaRecurrente(models.Model):
+    """Horario fijo que se repite cada semana (escuela de niños, grupo de adultos…).
+
+    Mientras esté activo, esas horas no se pueden reservar ni desde la web ni desde el panel.
+    El monto es opcional: la escuela, por ejemplo, puede no tener monto.
+    """
+
+    cancha = models.ForeignKey("canchas.Cancha", on_delete=models.CASCADE, related_name="recurrentes")
+    nombre = models.CharField(max_length=120)
+    responsable = models.CharField(max_length=120, blank=True)
+    telefono = models.CharField(max_length=30, blank=True)
+    dias_semana = ArrayField(models.PositiveSmallIntegerField(), help_text="0 = lunes … 6 = domingo")
+    hora_inicio = models.TimeField()
+    duracion_min = models.PositiveIntegerField(help_text="Minutos por sesión")
+    fecha_inicio = models.DateField()
+    fecha_fin = models.DateField(null=True, blank=True, help_text="Vacío = sin fecha de fin")
+    monto = models.DecimalField(
+        "Monto por sesión", max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Opcional. Informativo: no genera cobros automáticos.",
+    )
+    activa = models.BooleanField(default=True)
+    fechas_omitidas = ArrayField(models.DateField(), blank=True, default=list)
+    notas = models.TextField(blank=True)
+    creado = models.DateTimeField(auto_now_add=True)
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["nombre", "id"]
+        verbose_name = "reserva recurrente"
+        verbose_name_plural = "reservas recurrentes"
+
+    def __str__(self):
+        return f"{self.nombre} · {self.cancha}"

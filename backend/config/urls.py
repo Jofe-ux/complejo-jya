@@ -10,16 +10,18 @@ from core.seguridad import LoginView
 from core.seo import robots, sitemap
 from core.identidad import apple_touch, favicon, icono_192, icono_512, manifest, og_image
 from core.perfil import cambiar_password, me
-from core.views import ConfiguracionView, RefrescarToken
+from core.views import ConfiguracionView, RefrescarToken, ping
 from pagos.views import MetodoPagoViewSet
 from promociones.views import PromocionViewSet
 from resenas.views import ResenaViewSet
 from contenido.views import FotoViewSet, PaginaViewSet, galeria_publica, pagina_publica, paginas_publicas
 from reportes.views import reporte, reporte_excel
 from reservas.views_admin import ReservaViewSet, caja, calendario, resumen
+from reservas.views_recurrentes import ReservaRecurrenteViewSet
 
 router = DefaultRouter()
 router.register("canchas", CanchaViewSet, basename="cancha")
+router.register("recurrentes", ReservaRecurrenteViewSet, basename="recurrente")
 router.register("horarios", HorarioViewSet, basename="horario")
 router.register("tarifas", TarifaViewSet, basename="tarifa")
 router.register("bloqueos", BloqueoViewSet, basename="bloqueo")
@@ -41,6 +43,7 @@ urlpatterns = [
     path("robots.txt", robots, name="robots"),
     path("sitemap.xml", sitemap, name="sitemap"),
     path("api/health/", include("core.urls")),
+    path("api/ping/", ping, name="ping"),
     path("api/public/", include("reservas.urls")),
     path("api/auth/login/", LoginView.as_view(), name="token_obtain_pair"),
     path("api/auth/refresh/", RefrescarToken.as_view(), name="token_refresh"),

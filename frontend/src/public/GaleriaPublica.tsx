@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useBloquearScroll } from "../lib/scroll";
 import { useGaleriaPub, usePagina } from "./datos";
 import { Cargando, Seccion } from "./ui";
 
@@ -12,9 +13,9 @@ function Visor({ fotos, indice, onCerrar, onIr }: { fotos: Foto[]; indice: numbe
   useEffect(() => {
     const previo = document.activeElement as HTMLElement | null;
     cerrar.current?.focus();
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = ""; previo?.focus?.(); };
+    return () => { previo?.focus?.(); };
   }, []);
+  useBloquearScroll();
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key === "Escape") onCerrar();

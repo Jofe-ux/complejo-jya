@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { EstadoReserva } from "../lib/types";
 import { Icon, type IconName } from "../lib/iconos";
+import { useBloquearScroll } from "../lib/scroll";
 
 export const inputCls =
   "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm shadow-slate-900/[0.02] transition " +
@@ -164,15 +165,11 @@ export function Empty({ children, icon = "info" }: { children: ReactNode; icon?:
 export function Modal({
   title, onClose, children, wide = false,
 }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  useBloquearScroll();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
-    const previo = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previo;
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
   return createPortal(

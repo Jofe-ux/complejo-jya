@@ -33,7 +33,9 @@ export type Cliente = {
   email: string;
   documento: string;
   notas: string;
+  activo: boolean;
   creado: string;
+  reservas_total?: number;
   reservas_count?: number;
   ultima_reserva?: string | null;
 };
@@ -133,6 +135,20 @@ export type CalendarioCancha = {
   ventana: { inicio: string; fin: string } | null;
   reservas: Reserva[];
   bloqueos: { id: number; inicio: string; fin: string; motivo: string }[];
+  recurrentes: SesionRecurrente[];
+};
+
+/** Horario fijo semanal (escuela, grupo de adultos…). El monto es opcional. */
+export type ReservaRecurrente = {
+  id: number; cancha: number; cancha_nombre: string; nombre: string; responsable: string; telefono: string;
+  dias_semana: number[]; hora_inicio: string; duracion_min: number; fecha_inicio: string; fecha_fin: string | null;
+  monto: string | null; activa: boolean; fechas_omitidas: string[]; notas: string; creado: string; proxima: string | null;
+};
+
+/** Una sesión concreta de una reserva recurrente, tal como aparece en el calendario. */
+export type SesionRecurrente = {
+  regla: number; nombre: string; responsable: string; telefono: string; fecha: string;
+  inicio: string; fin: string; monto: string | null; notas: string;
 };
 
 export type Configuracion = {
@@ -143,6 +159,7 @@ export type Configuracion = {
   whatsapp: string;
   email: string;
   direccion: string;
+  ubicacion_url: string;
   moneda: string;
   adelanto_modo: "ninguno" | "porcentaje" | "monto";
   adelanto_valor: string;

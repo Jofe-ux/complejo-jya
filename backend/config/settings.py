@@ -4,6 +4,8 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+from .entorno import base_de_datos
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -84,17 +86,8 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("POSTGRES_DB", "complejo_jya"),
-        "USER": os.environ.get("POSTGRES_USER", "jya"),
-        "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
-        "HOST": os.environ.get("POSTGRES_HOST", "db"),
-        "PORT": os.environ.get("POSTGRES_PORT", "5432"),
-        "CONN_MAX_AGE": 60,
-    }
-}
+# DATABASE_URL (Neon, Render…) o, si no existe, las variables POSTGRES_* de Docker Compose.
+DATABASES = {"default": base_de_datos(os.environ)}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -112,6 +105,15 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# Imágenes subidas (logo, fotos, QR, comprobantes…):
+# - Con CLOUDINARY_URL se guardan en Cloudinary (necesario en hostings cuyo disco se borra, como Render gratis).
+# - Sin ella, en la carpeta media/ (desarrollo con Docker o un servidor propio).
+if os.environ.get("CLOUDINARY_URL"):
+    STORAGES = {
+        "default": {"BACKEND": "core.almacenamiento.CloudinaryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -131,6 +133,8 @@ if _bool("DJANGO_BEHIND_PROXY", False):
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = _bool("DJANGO_FORCE_HTTPS", True)
+    # Las comprobaciones de salud del hosting llegan por HTTP interno: no deben redirigirse.
+    SECURE_REDIRECT_EXEMPT = [r"^api/ping/$", r"^api/health/$"]
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     # HSTS: 30 días por defecto. Súbelo a 1 año cuando confirmes que el HTTPS funciona bien.

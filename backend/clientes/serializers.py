@@ -5,13 +5,14 @@ from .models import Cliente
 
 class ClienteSerializer(serializers.ModelSerializer):
     reservas_count = serializers.IntegerField(read_only=True)
+    reservas_total = serializers.IntegerField(read_only=True)  # incluye canceladas: decide si se puede eliminar
     ultima_reserva = serializers.DateTimeField(read_only=True)
 
     class Meta:
         model = Cliente
         fields = [
-            "id", "nombre", "telefono", "email", "documento", "notas", "creado",
-            "reservas_count", "ultima_reserva",
+            "id", "nombre", "telefono", "email", "documento", "notas", "activo", "creado",
+            "reservas_count", "reservas_total", "ultima_reserva",
         ]
         read_only_fields = ["creado"]
         extra_kwargs = {"telefono": {"validators": []}}

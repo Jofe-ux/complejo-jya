@@ -255,7 +255,8 @@ def complejo_publico(request):
         "nombre": c.nombre, "descripcion": c.descripcion,
         "logo": request.build_absolute_uri(c.logo.url) if c.logo else None,
         "telefono": c.telefono, "whatsapp": c.whatsapp, "email": c.email, "direccion": c.direccion,
-        "mapa_url": f"https://www.google.com/maps/search/?api=1&query={quote(c.direccion)}" if c.direccion else None,
+        # Si el administrador pegó el enlace exacto, se usa ese; si no, se busca por el texto de la dirección.
+        "mapa_url": c.ubicacion_url or (f"https://www.google.com/maps/search/?api=1&query={quote(c.direccion)}" if c.direccion else None),
         "moneda": c.moneda,
         "adelanto_modo": c.adelanto_modo, "adelanto_valor": str(c.adelanto_valor),
         "retencion_qr_min": c.retencion_qr_min, "retencion_efectivo_min": c.retencion_efectivo_min,

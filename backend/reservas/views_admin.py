@@ -18,7 +18,7 @@ from resenas.models import Resena
 from pagos.models import Pago
 from pagos.serializers import PagoSerializer
 
-from . import cambios, servicios
+from . import cambios, recurrentes, servicios
 from .models import Reserva
 from .serializers import (
     AprobarSerializer, CambioEstadoSerializer, CancelarSerializer, DevolverSerializer, PagoNuevoSerializer,
@@ -30,6 +30,9 @@ E = Reserva.Estado
 TRANSICIONES = {
     # Confirmar se hace con "aprobar" y cancelar con "cancelar": ambas llevan la contabilidad del adelanto.
     E.CONFIRMADA: {E.COMPLETADA, E.NO_ASISTIO},
+    # Corregir: las confirmadas pasan solas a «Completada» al terminar su hora; si alguien no vino, se puede ajustar.
+    E.COMPLETADA: {E.NO_ASISTIO},
+    E.NO_ASISTIO: {E.COMPLETADA},
 }
 
 
@@ -54,6 +57,7 @@ class ReservaViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
+        servicios.completar_vencidas_si_toca()
         qs = Reserva.objects.select_related("cancha", "cliente").prefetch_related("pagos", "eventos__usuario", "usos_promocion")
         p = self.request.query_params
         try:
@@ -273,6 +277,7 @@ def calendario(request):
         fecha = _dia_local(request.query_params.get("fecha", ""))
     except servicios.ReservaError as exc:
         return Response({"detail": str(exc)}, status=400)
+    servicios.completar_vencidas_si_toca()
     ahora = timezone.now()
     salida = []
     for cancha in Cancha.objects.filter(activa=True):
@@ -280,7 +285,7 @@ def calendario(request):
         item = {"cancha": {"id": cancha.id, "nombre": cancha.nombre, "tipo": cancha.tipo,
                            "duracion_minima": cancha.duracion_minima, "incremento": cancha.incremento,
                            "duracion_maxima": cancha.duracion_maxima},
-                "ventana": None, "reservas": [], "bloqueos": []}
+                "ventana": None, "reservas": [], "bloqueos": [], "recurrentes": []}
         if w:
             item["ventana"] = {"inicio": _iso(w[0]), "fin": _iso(w[1])}
             reservas = (
@@ -296,6 +301,13 @@ def calendario(request):
                 {"id": b.id, "inicio": _iso(b.inicio), "fin": _iso(b.fin), "motivo": b.motivo}
                 for b in bloqueos
             ]
+            for regla in recurrentes.reglas_de_cancha(cancha, w[0], w[1]):
+                for d, ini, fin in recurrentes.ocurrencias(regla, w[0], w[1]):
+                    item["recurrentes"].append({
+                        "regla": regla.id, "nombre": regla.nombre, "responsable": regla.responsable,
+                        "telefono": regla.telefono, "fecha": d.isoformat(), "inicio": _iso(ini), "fin": _iso(fin),
+                        "monto": str(regla.monto) if regla.monto is not None else None, "notas": regla.notas,
+                    })
         salida.append(item)
     return Response({"fecha": fecha.isoformat(), "canchas": salida})
 
@@ -303,6 +315,7 @@ def calendario(request):
 @api_view(["GET"])
 def resumen(request):
     """Cifras del dashboard."""
+    servicios.completar_vencidas_si_toca()
     ahora = timezone.now()
     hoy = timezone.localdate()
     ini, fin = _rango_dia(hoy)

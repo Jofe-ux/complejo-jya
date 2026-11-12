@@ -29,10 +29,9 @@ export default function PublicLayout() {
   const { data: c } = useComplejo();
   const { data: paginas } = usePaginasPub();
   const { data: fotos } = useGaleriaPub();
+  // La galería no va en el menú de arriba: se encuentra en el pie de página y en la portada.
   const menu = [
-    ...enlaces.slice(0, 3),
-    ...(fotos && fotos.length > 0 ? [{ to: "/galeria", etiqueta: "Galería", fin: false }] : []),
-    ...enlaces.slice(3),
+    ...enlaces,
     ...(paginas ?? []).filter((p) => p.en_menu).map((p) => ({ to: `/p/${p.slug}`, etiqueta: p.titulo, fin: false })),
   ];
   const [abierto, setAbierto] = useState(false);

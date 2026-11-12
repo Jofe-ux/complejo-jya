@@ -41,6 +41,17 @@ class ConfiguracionView(APIView):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
+def ping(request):
+    """Responde sin tocar la base de datos.
+
+    Es la dirección para el hosting y para los monitores externos: así mantienen despierto el servidor sin despertar
+    también a la base de datos (que en el plan gratuito de Neon tiene horas de uso limitadas).
+    """
+    return Response({"status": "ok"})
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
 def health(request):
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")

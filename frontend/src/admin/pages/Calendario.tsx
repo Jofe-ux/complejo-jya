@@ -1,11 +1,14 @@
-import { MouseEvent, useState } from "react";
+import { MouseEvent, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fechaLarga, hoy, hora, sumarDias } from "../../lib/fecha";
-import type { CalendarioCancha, EstadoReserva, Reserva } from "../../lib/types";
+import { Icon } from "../../lib/iconos";
+import { toast } from "../../lib/toast";
+import type { CalendarioCancha, EstadoReserva, Reserva, SesionRecurrente } from "../../lib/types";
 import { useCanchas } from "../hooks";
+import { RecurrentesModal, SesionRecurrenteModal } from "../recurrentes-ui";
 import { DetalleReservaModal, NuevaReservaModal } from "../reservas-ui";
-import { Button, Card, Loading, PageHeader, inputCls } from "../ui";
+import { Button, Card, Loading, PageHeader } from "../ui";
 
 const PASO_MS = 30 * 60 * 1000;
 const ALTO = 32; // px por cada 30 min
@@ -25,8 +28,17 @@ const ms = (iso: string) => new Date(iso).getTime();
 export default function Calendario() {
   const [fecha, setFecha] = useState(hoy());
   const [ver, setVer] = useState<Reserva | null>(null);
+  const [gestionar, setGestionar] = useState(false);
+  const [sesion, setSesion] = useState<{ s: SesionRecurrente; cancha: string } | null>(null);
   const [nueva, setNueva] = useState<{ cancha: number; inicio?: string } | null>(null);
   const canchas = useCanchas();
+  // «Ahora» se refresca cada 30 s para que la zona pasada y la línea roja avancen solas.
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setAhora(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  const esPasado = fecha < hoy();
   const { data, isLoading } = useQuery({
     queryKey: ["calendario", fecha],
     queryFn: () => api<{ fecha: string; canchas: CalendarioCancha[] }>("/api/calendario/", { query: { fecha } }),
@@ -43,6 +55,10 @@ export default function Calendario() {
     const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
     const t = inicioGrid + Math.floor(y / ALTO) * PASO_MS;
     if (c.ventana && t >= ms(c.ventana.inicio) && t < ms(c.ventana.fin)) {
+      if (t < Date.now()) {
+        toast.alerta("Esa hora ya pasó: no se puede crear una reserva en el pasado.");
+        return;
+      }
       setNueva({ cancha: c.cancha.id, inicio: new Date(t).toISOString() });
     }
   };
@@ -52,17 +68,39 @@ export default function Calendario() {
       <PageHeader
         title="Calendario"
         subtitle={fechaLarga(fecha)}
-        actions={<Button onClick={() => setNueva({ cancha: data?.canchas[0]?.cancha.id ?? 0 })}>+ Nueva reserva</Button>}
+        actions={
+          <>
+            {/* Navegación de días: una sola pieza compacta, todo a la misma altura */}
+            <div className="inline-flex h-10 items-center overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]">
+              <button type="button" onClick={() => setFecha(sumarDias(fecha, -1))} aria-label="Día anterior" title="Día anterior"
+                      className="grid h-full w-10 place-items-center text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 active:scale-90">
+                <Icon name="izquierda" className="h-4 w-4" />
+              </button>
+              <input type="date" aria-label="Fecha" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)}
+                     className="h-full w-[8.75rem] border-x border-slate-200 bg-transparent px-2 text-center text-sm font-medium text-slate-800 focus:bg-emerald-50 focus:outline-none" />
+              <button type="button" onClick={() => setFecha(sumarDias(fecha, 1))} aria-label="Día siguiente" title="Día siguiente"
+                      className="grid h-full w-10 place-items-center text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 active:scale-90">
+                <Icon name="derecha" className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={() => setFecha(hoy())} disabled={fecha === hoy()}
+                      className="h-full border-l border-slate-200 px-3.5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:cursor-default disabled:text-slate-400 disabled:hover:bg-transparent">
+                Hoy
+              </button>
+            </div>
+            <Button variant="secondary" className="!h-10" onClick={() => setGestionar(true)} title="Horarios fijos semanales: escuela, grupos…">
+              <Icon name="repetir" className="h-4 w-4" /> Recurrentes
+            </Button>
+            <Button className="!h-10" onClick={() => setNueva({ cancha: data?.canchas[0]?.cancha.id ?? 0 })}>+ Nueva reserva</Button>
+          </>
+        }
       />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Button variant="secondary" onClick={() => setFecha(sumarDias(fecha, -1))} aria-label="Día anterior">←</Button>
-        <input type="date" className={`${inputCls} w-auto`} value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} />
-        <Button variant="secondary" onClick={() => setFecha(sumarDias(fecha, 1))} aria-label="Día siguiente">→</Button>
-        <Button variant="ghost" onClick={() => setFecha(hoy())}>Hoy</Button>
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        {esPasado && <span className="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700">Día pasado · solo consulta</span>}
         <div className="ml-auto hidden flex-wrap gap-3 text-xs text-slate-600 md:flex">
           {([["confirmada", "Confirmada"], ["pago_reportado", "Por verificar"], ["pendiente_pago", "Esperando pago"], ["completada", "Completada"]] as const).map(([k, l]) => (
             <span key={k} className="flex items-center gap-1.5"><i className={`inline-block h-3 w-3 rounded border ${color[k]}`} />{l}</span>
           ))}
+          <span className="flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded border border-violet-600 bg-violet-100" />Recurrente</span>
         </div>
       </div>
 
@@ -96,6 +134,17 @@ export default function Calendario() {
                   }}
                   onClick={(e) => clicEnColumna(e, c)}
                 >
+                  {/* horas que ya pasaron: no se puede reservar ahí */}
+                  {ahora > inicioGrid && (
+                    <div className="pointer-events-none absolute inset-x-0 top-0 bg-[repeating-linear-gradient(135deg,rgba(148,163,184,0.18),rgba(148,163,184,0.18)_6px,rgba(148,163,184,0.08)_6px,rgba(148,163,184,0.08)_12px)]"
+                         style={{ height: pos(Math.min(ahora, finGrid)) }} />
+                  )}
+                  {ahora > inicioGrid && ahora < finGrid && (
+                    <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: pos(ahora) }} aria-label="Hora actual">
+                      <span className="-ml-1 h-2 w-2 rounded-full bg-red-500" />
+                      <span className="h-px flex-1 bg-red-500" />
+                    </div>
+                  )}
                   {/* fuera de horario de esta cancha */}
                   {ms(c.ventana!.inicio) > inicioGrid && (
                     <div className="absolute inset-x-0 top-0 bg-slate-200/70" style={{ height: pos(ms(c.ventana!.inicio)) }} />
@@ -110,6 +159,18 @@ export default function Calendario() {
                          onClick={(e) => e.stopPropagation()}>
                       Bloqueado{b.motivo ? `: ${b.motivo}` : ""}
                     </div>
+                  ))}
+                  {(c.recurrentes ?? []).map((s) => (
+                    <button
+                      key={`rec${s.regla}-${s.fecha}`}
+                      onClick={(e) => { e.stopPropagation(); setSesion({ s, cancha: c.cancha.nombre }); }}
+                      title="Reserva recurrente"
+                      className="absolute inset-x-1 overflow-hidden rounded-md border-l-4 border-violet-600 bg-violet-100 px-2 py-1 text-left text-xs text-violet-950 shadow-sm transition-shadow hover:shadow-md"
+                      style={{ top: pos(Math.max(ms(s.inicio), inicioGrid)) + 1, height: pos(Math.min(ms(s.fin), finGrid)) - pos(Math.max(ms(s.inicio), inicioGrid)) - 2 }}
+                    >
+                      <span className="flex items-center gap-1 truncate font-semibold"><Icon name="repetir" className="h-3 w-3 shrink-0" />{s.nombre}</span>
+                      <span className="block truncate">{hora(s.inicio)} – {hora(s.fin)}{s.monto !== null ? ` · Bs ${Number(s.monto)}` : ""}</span>
+                    </button>
                   ))}
                   {c.reservas.map((r) => (
                     <button
@@ -128,9 +189,13 @@ export default function Calendario() {
           </div>
         </Card>
       )}
-      <p className="mt-2 text-xs text-slate-500">Toca un espacio libre para crear una reserva, o una reserva para ver sus opciones.</p>
+      <p className="mt-2 text-xs text-slate-500">Toca un espacio libre para crear una reserva, o una reserva para ver sus opciones. Las horas que ya pasaron aparecen rayadas y no se pueden reservar.</p>
 
       {ver && <DetalleReservaModal reserva={ver} onClose={() => setVer(null)} />}
+      {gestionar && canchas.data && <RecurrentesModal canchas={canchas.data} onClose={() => setGestionar(false)} />}
+      {sesion && canchas.data && (
+        <SesionRecurrenteModal sesion={sesion.s} canchaNombre={sesion.cancha} canchas={canchas.data} onClose={() => setSesion(null)} />
+      )}
       {nueva && canchas.data && (
         <NuevaReservaModal canchas={canchas.data} inicial={{ ...nueva, fecha }} onClose={() => setNueva(null)} />
       )}

@@ -3,6 +3,7 @@
 Todas las funciones aceptan `ahora` para poder probarlas sin depender del reloj.
 Los horarios se interpretan en la zona horaria del proyecto (America/La_Paz).
 """
+import time
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -155,7 +156,10 @@ def _intervalos_ocupados(cancha, desde, hasta, ahora, excluir=None):
     bloqueos = Bloqueo.objects.filter(inicio__lt=hasta, fin__gt=desde).filter(
         cancha=cancha
     ) | Bloqueo.objects.filter(inicio__lt=hasta, fin__gt=desde, cancha__isnull=True)
-    return [(r.inicio, r.fin) for r in reservas] + [(b.inicio, b.fin) for b in bloqueos]
+    from .recurrentes import intervalos_recurrentes  # import tardío: recurrentes usa este módulo
+
+    fijos = intervalos_recurrentes(cancha, desde, hasta)  # escuela, grupos fijos…
+    return [(r.inicio, r.fin) for r in reservas] + [(b.inicio, b.fin) for b in bloqueos] + fijos
 
 
 def disponibilidad(cancha: Cancha, fecha: date, duracion_min=None, ahora=None, excluir_reserva=None):
@@ -228,6 +232,40 @@ def expirar_vencidas(ahora=None) -> int:
     return Reserva.objects.filter(
         estado=Reserva.Estado.PENDIENTE_PAGO, expira_en__lte=ahora
     ).update(estado=Reserva.Estado.EXPIRADA)
+
+
+_ultima_revision = 0.0
+
+
+def completar_vencidas(ahora=None) -> int:
+    """Pasa a «Completada» las reservas confirmadas cuyo horario ya terminó. Devuelve cuántas.
+
+    Hasta que termina su hora, la reserva sigue «Confirmada» y el administrador puede cambiarla
+    (marcar «No asistió», reprogramar, cancelar…). Si pasó y nadie la tocó, se da por jugada.
+    """
+    ahora = ahora or timezone.now()
+    E = Reserva.Estado
+    ids = list(Reserva.objects.filter(estado=E.CONFIRMADA, fin__lte=ahora).values_list("id", flat=True))
+    if not ids:
+        return 0
+    with transaction.atomic():
+        n = Reserva.objects.filter(id__in=ids, estado=E.CONFIRMADA).update(estado=E.COMPLETADA)
+        EventoReserva.objects.bulk_create([
+            EventoReserva(reserva_id=i, accion="completada", detalle="Marcada como «Completada» automáticamente al terminar su horario.")
+            for i in ids
+        ])
+    return n
+
+
+def completar_vencidas_si_toca(cada_segundos=30) -> int:
+    """Igual que `completar_vencidas`, pero como mucho una vez cada N segundos por proceso (para llamarla desde las vistas)."""
+    global _ultima_revision
+    ahora_m = time.monotonic()
+    if ahora_m - _ultima_revision < cada_segundos:
+        return 0
+    _ultima_revision = ahora_m
+    expirar_vencidas()  # sin proceso aparte (p. ej. Render gratis), esto mantiene al día las retenciones vencidas
+    return completar_vencidas()
 
 
 def minutos_retencion(metodo: str, config=None) -> int:

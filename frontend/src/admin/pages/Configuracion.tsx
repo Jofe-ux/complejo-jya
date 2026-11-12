@@ -61,7 +61,21 @@ export default function Configuracion() {
             <input className={inputCls} value={f.whatsapp} onChange={txt("whatsapp")} inputMode="numeric" />
           </Field>
           <Field label="Correo"><input type="email" className={inputCls} value={f.email} onChange={txt("email")} /></Field>
-          <Field label="Dirección"><input className={inputCls} value={f.direccion} onChange={txt("direccion")} /></Field>
+          <Field label="Dirección" hint="Es lo que verán los clientes en el sitio. Ej: Av. Banzer #123, entre 3.er y 4.º anillo.">
+            <input className={inputCls} value={f.direccion} onChange={txt("direccion")} maxLength={255} />
+          </Field>
+          <Field label="Enlace de la ubicación exacta (opcional)"
+                 hint="En Google Maps busca tu complejo, pulsa «Compartir» → «Copiar enlace» y pégalo aquí. Se abre al tocar «Ver en el mapa».">
+            <div className="flex gap-2">
+              <input type="url" className={inputCls} value={f.ubicacion_url} onChange={txt("ubicacion_url")} placeholder="https://maps.app.goo.gl/..." maxLength={500} inputMode="url" />
+              {f.ubicacion_url && (
+                <a href={f.ubicacion_url} target="_blank" rel="noreferrer"
+                   className="inline-flex shrink-0 items-center rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-50">
+                  Probar
+                </a>
+              )}
+            </div>
+          </Field>
         </Seccion>
 
         <Seccion titulo="Adelanto para confirmar reservas">

@@ -17,6 +17,9 @@ class Cliente(models.Model):
     email = models.EmailField(blank=True)
     documento = models.CharField("CI / documento", max_length=30, blank=True)
     notas = models.TextField(blank=True)
+    activo = models.BooleanField(
+        default=True, help_text="Archivado = oculto de las listas, pero conserva su historial. Vuelve solo si reserva de nuevo.",
+    )
     creado = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -39,6 +42,9 @@ class Cliente(models.Model):
         )
         if not creado:
             cambios = []
+            if not cliente.activo:  # un cliente archivado que vuelve a reservar se reactiva solo
+                cliente.activo = True
+                cambios.append("activo")
             if nombre and cliente.nombre != nombre:
                 cliente.nombre = nombre
                 cambios.append("nombre")

@@ -1,5 +1,7 @@
+import { Link } from "react-router-dom";
 import { Icon, type IconName } from "../lib/iconos";
-import { useCanchasPub, useComplejo, useJsonLd, usePagina, usePromosPub, useResenasPub, waUrl } from "./datos";
+import { useCanchasPub, useComplejo, useGaleriaPub, useJsonLd, usePagina, usePromosPub, useResenasPub, waUrl } from "./datos";
+import { Carrusel } from "./Carrusel";
 import { TarjetaCancha, TarjetaPromo } from "./Tarjetas";
 import { BotonExterno, BotonLink, Cargando, Estrellas, Reveal, Seccion, Sombra } from "./ui";
 
@@ -14,6 +16,9 @@ export default function Inicio() {
   const { data: c } = useComplejo();
   const canchas = useCanchasPub();
   const promos = usePromosPub();
+  const fotos = useGaleriaPub();
+  const hayPromos = (promos.data?.length ?? 0) > 0;
+  const hayFotos = (fotos.data?.length ?? 0) > 0;
   const resenas = useResenasPub();
   const nombre = c?.nombre ?? "Complejo Deportivo JyA";
   useJsonLd(c ? {
@@ -25,6 +30,7 @@ export default function Inicio() {
     image: c.logo || undefined,
     telephone: c.telefono || (c.whatsapp ? `+${c.whatsapp}` : undefined),
     email: c.email || undefined,
+    hasMap: c.mapa_url || undefined,
     address: c.direccion ? { "@type": "PostalAddress", streetAddress: c.direccion, addressCountry: "BO" } : undefined,
     priceRange: "Bs",
     aggregateRating: resenas.data?.total && resenas.data.promedio
@@ -117,13 +123,32 @@ export default function Inicio() {
         {canchas.data?.length === 0 && <p className="text-slate-500">Pronto publicaremos nuestras canchas.</p>}
       </Seccion>
 
-      {promos.data && promos.data.length > 0 && (
+      {(hayPromos || hayFotos) && (
         <div className="bg-gradient-to-b from-amber-50 to-orange-50/40">
-          <Seccion etiqueta="Ofertas" titulo="Promociones" subtitulo="Aprovecha nuestros descuentos.">
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {promos.data.slice(0, 3).map((p, i) => <Reveal key={p.id} retraso={i * 90}><TarjetaPromo p={p} canchas={canchas.data ?? []} /></Reveal>)}
+          <Seccion etiqueta={hayPromos && hayFotos ? "Ofertas y galería" : hayPromos ? "Ofertas" : "Galería"}
+                   titulo={hayPromos && hayFotos ? "Promociones y fotos" : hayPromos ? "Promociones" : "Conoce el complejo"}
+                   subtitulo={hayPromos ? (hayFotos ? "Descuentos vigentes y un vistazo a nuestras instalaciones." : "Aprovecha nuestros descuentos.") : "Un vistazo a nuestras instalaciones."}>
+            <Reveal>
+              <Carrusel etiqueta={hayPromos && hayFotos ? "Promociones y fotos del complejo" : hayPromos ? "Promociones" : "Fotos del complejo"}>
+                {[
+                  ...(promos.data ?? []).map((p) => <TarjetaPromo key={`p${p.id}`} p={p} canchas={canchas.data ?? []} />),
+                  ...(fotos.data ?? []).slice(0, 12).map((f) => (
+                    <Link key={`f${f.id}`} to="/galeria"
+                          className="group relative block min-h-[22rem] overflow-hidden rounded-3xl bg-slate-200 shadow-sm transition-all duration-500 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-emerald-900/10">
+                      <img src={f.imagen} alt={f.pie || "Foto del complejo"} loading="lazy" decoding="async"
+                           className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                      <span className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" aria-hidden="true" />
+                      <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-emerald-800 shadow backdrop-blur">Galería</span>
+                      {f.pie && <span className="absolute inset-x-0 bottom-0 p-5 text-base font-semibold text-white">{f.pie}</span>}
+                    </Link>
+                  )),
+                ]}
+              </Carrusel>
+            </Reveal>
+            <div className="mt-6 flex flex-wrap gap-3">
+              {hayPromos && <BotonLink to="/promociones" estilo="borde">Ver todas las promociones</BotonLink>}
+              {hayFotos && <BotonLink to="/galeria" estilo="borde">Ver la galería completa</BotonLink>}
             </div>
-            {promos.data.length > 3 && <div className="mt-8"><BotonLink to="/promociones" estilo="borde">Ver todas las promociones</BotonLink></div>}
           </Seccion>
         </div>
       )}

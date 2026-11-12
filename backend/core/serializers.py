@@ -58,6 +58,12 @@ class ConfiguracionSerializer(QuitarImagenMixin, serializers.ModelSerializer):
         model = ConfiguracionComplejo
         exclude = ["id"]
 
+    def validate_ubicacion_url(self, v):
+        v = (v or "").strip()
+        if v and not v.lower().startswith(("http://", "https://")):
+            raise serializers.ValidationError("El enlace debe empezar con http:// o https://")
+        return v
+
     def validate(self, attrs):
         modo = attrs.get("adelanto_modo", getattr(self.instance, "adelanto_modo", None))
         valor = attrs.get("adelanto_valor", getattr(self.instance, "adelanto_valor", 0))

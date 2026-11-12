@@ -22,7 +22,11 @@ class ConfiguracionComplejo(models.Model):
         help_text="Con código de país, solo dígitos. Ej: 59171234567",
     )
     email = models.EmailField(blank=True)
-    direccion = models.CharField(max_length=255, blank=True)
+    direccion = models.CharField(max_length=255, blank=True, help_text="Es lo que se muestra en el sitio, por ejemplo «Av. Banzer #123».")
+    ubicacion_url = models.URLField(
+        "Enlace de la ubicación exacta", max_length=500, blank=True,
+        help_text="Enlace de Google Maps (u otro mapa). Se abre al tocar «Ver en el mapa». Si está vacío, se busca por la dirección.",
+    )
     moneda = models.CharField(max_length=5, default="Bs")
 
     # Adelanto

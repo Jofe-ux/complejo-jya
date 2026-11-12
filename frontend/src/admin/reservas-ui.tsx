@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage, Page } from "../lib/api";
 import { bs, duracionTexto, fechaHora, hoy, hora } from "../lib/fecha";
 import type { Cancha, Cliente, Cotizacion, EstadoReserva, MetodoPagoTipo, Reserva, Slot } from "../lib/types";
+import { toast } from "../lib/toast";
 import { Button, ErrorBox, EstadoBadge, Field, inputCls, Modal } from "./ui";
 
 export function useRefrescarReservas() {
@@ -23,9 +24,13 @@ export function NuevaReservaModal({
   const activas = canchas.filter((c) => c.activa);
   const [canchaId, setCanchaId] = useState<number>(inicial?.cancha ?? activas[0]?.id ?? 0);
   const cancha = activas.find((c) => c.id === canchaId);
-  const [fecha, setFecha] = useState(inicial?.fecha ?? hoy());
+  // Nunca se registra una reserva en una fecha que ya pasó: si llega una pasada, se empieza desde hoy.
+  const [fecha, setFecha] = useState(inicial?.fecha && inicial.fecha >= hoy() ? inicial.fecha : hoy());
+  useEffect(() => {
+    if (inicial?.fecha && inicial.fecha < hoy()) toast.info("Ese día ya pasó: te mostramos los horarios de hoy.");
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [duracion, setDuracion] = useState(cancha?.duracion_minima ?? 60);
-  const [sel, setSel] = useState(inicial?.inicio ?? "");
+  const [sel, setSel] = useState(inicial?.inicio && new Date(inicial.inicio).getTime() >= Date.now() ? inicial.inicio : "");
   const [telefono, setTelefono] = useState("");
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
@@ -62,6 +67,7 @@ export function NuevaReservaModal({
       api<Cotizacion>(`/api/public/canchas/${canchaId}/cotizar/`, {
         method: "POST",
         body: { inicio: elegido!.inicio, duracion, codigo: cuponAplicado, automaticas, telefono },
+        mensaje: false, // es una consulta de precio, no una acción: sin aviso (se repite al escribir)
       }),
     enabled: !!elegido,
   });
@@ -90,6 +96,10 @@ export function NuevaReservaModal({
     e.preventDefault();
     setError("");
     if (!elegido) return setError("Elige un horario disponible.");
+    if (new Date(elegido.inicio).getTime() < Date.now()) {
+      toast.alerta("Ese horario ya pasó: elige uno que todavía no haya empezado.");
+      return setError("Ese horario ya pasó. Elige otro.");
+    }
     crear.mutate();
   };
 
@@ -108,7 +118,13 @@ export function NuevaReservaModal({
             </Field>
             <Field label="Fecha">
               <input type="date" className={inputCls} value={fecha} min={hoy()} required
-                     onChange={(e) => { setFecha(e.target.value); setSel(""); }} />
+                     onChange={(e) => {
+                       if (e.target.value && e.target.value < hoy()) {
+                         toast.alerta("No se puede reservar en una fecha que ya pasó.");
+                         setFecha(hoy());
+                       } else setFecha(e.target.value);
+                       setSel("");
+                     }} />
             </Field>
             <Field label="Duración">
               <select className={inputCls} value={duracion} onChange={(e) => { setDuracion(Number(e.target.value)); setSel(""); }}>
@@ -412,6 +428,12 @@ export function DetalleReservaModal({ reserva, onClose }: { reserva: Reserva; on
           <Historial eventos={reserva.eventos} />
 
           <ErrorBox message={error} />
+          {e === "confirmada" && (
+            <p className="rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs leading-relaxed text-emerald-900">
+              Pasará sola a <strong>Completada</strong> cuando termine su horario ({hora(reserva.fin)}). Hasta entonces puedes
+              editarla: marcar «No asistió», reprogramar o cancelar.
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             {(e === "pendiente_pago" || e === "pago_reportado") && (
               <Button onClick={() => setSub("aprobar")}>{e === "pago_reportado" ? "Aprobar pago y confirmar" : "Recibí el adelanto"}</Button>
@@ -421,6 +443,8 @@ export function DetalleReservaModal({ reserva, onClose }: { reserva: Reserva; on
             )}
             {e === "confirmada" && <Button onClick={() => marcar("completada")} disabled={cambiar.isPending}>Marcar completada</Button>}
             {e === "confirmada" && <Button variant="secondary" onClick={() => marcar("no_asistio")} disabled={cambiar.isPending}>No asistió</Button>}
+            {e === "completada" && <Button variant="secondary" onClick={() => marcar("no_asistio")} disabled={cambiar.isPending}>Corregir: no asistió</Button>}
+            {e === "no_asistio" && <Button variant="secondary" onClick={() => marcar("completada")} disabled={cambiar.isPending}>Corregir: sí asistió</Button>}
             {porCobrar && <Button variant="secondary" onClick={() => setSub("pago")}>Registrar cobro</Button>}
             {e === "confirmada" && <Button variant="secondary" onClick={() => setSub("reprogramar")}>Reprogramar</Button>}
             {porDevolver && <Button onClick={() => setSub("devolver")}>Registrar devolución</Button>}
