@@ -7,6 +7,10 @@ import { Button, Spinner } from "../ui";
 
 type Propuesta = { token: string; descripcion: string; estado: "pendiente" | "aplicada" | "descartada" | "error"; resultado?: string };
 type Mensaje = { role: "user" | "assistant"; content: string; propuestas?: Propuesta[]; error?: boolean };
+type Estado = { disponible: boolean; proveedores: { id: string; nombre: string }[] };
+const CLAVE_IA = "jya_ia_proveedor";
+const leerProveedor = () => { try { return localStorage.getItem(CLAVE_IA) || "auto"; } catch { return "auto"; } };
+
 type Respuesta = { respuesta: string; proveedor: string; propuestas: { token: string; descripcion: string }[] };
 
 const SUGERENCIAS = [
@@ -20,12 +24,29 @@ const SUGERENCIAS = [
 
 export default function Asistente() {
   const qc = useQueryClient();
-  const { data: estado } = useQuery({ queryKey: ["asistente", "estado"], queryFn: () => api<{ disponible: boolean; proveedores: string[] }>("/api/asistente/estado/") });
+  const { data: estado } = useQuery({ queryKey: ["asistente", "estado"], queryFn: () => api<Estado>("/api/asistente/estado/") });
   const [msgs, setMsgs] = useState<Mensaje[]>([]);
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
+  const [proveedor, setProveedor] = useState(leerProveedor);
+  const [menu, setMenu] = useState(false);
   const fin = useRef<HTMLDivElement>(null);
   const caja = useRef<HTMLTextAreaElement>(null);
+
+  // Si el modelo guardado ya no está configurado en el servidor, se vuelve a «Automático».
+  const elegido = estado?.proveedores.find((x) => x.id === proveedor);
+  const etiqueta = proveedor === "auto" || !elegido ? "Automático" : elegido.nombre;
+  const elegir = (id: string) => {
+    setProveedor(id);
+    setMenu(false);
+    try { localStorage.setItem(CLAVE_IA, id); } catch { /* sin almacenamiento */ }
+  };
+  useEffect(() => {
+    if (!menu) return;
+    const cerrar = (e: globalThis.KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("keydown", cerrar);
+    return () => document.removeEventListener("keydown", cerrar);
+  }, [menu]);
 
   useEffect(() => { fin.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [msgs, pensando]);
 
@@ -39,7 +60,7 @@ export default function Asistente() {
     try {
       const r = await api<Respuesta>("/api/asistente/chat/", {
         method: "POST", mensaje: false,
-        body: { mensajes: historial.filter((m) => !m.error).map(({ role, content }) => ({ role, content })) },
+        body: { proveedor: elegido ? proveedor : "auto", mensajes: historial.filter((m) => !m.error).map(({ role, content }) => ({ role, content })) },
       });
       setMsgs([...historial, { role: "assistant", content: r.respuesta, propuestas: r.propuestas.map((p) => ({ ...p, estado: "pendiente" })) }]);
     } catch (e) {
@@ -130,7 +151,24 @@ export default function Asistente() {
         <div ref={fin} />
       </div>
 
-      <form onSubmit={alEnviar} className="mt-3 flex items-end gap-2">
+      <form onSubmit={alEnviar} className="relative mt-3 flex items-end gap-2">
+        {menu && <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} aria-hidden="true" />}
+        {menu && (
+          <div role="menu" aria-label="Elegir modelo de IA" className="absolute bottom-full left-0 z-20 mb-2 w-56 animate-pop overflow-hidden rounded-2xl border border-slate-200 bg-white p-1 shadow-xl shadow-slate-900/10">
+            <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">Modelo de IA</p>
+            {[{ id: "auto", nombre: "Automático", nota: "Gemini y, si falla, Groq" }, ...(estado?.proveedores ?? []).map((x) => ({ ...x, nota: x.id === "gemini" ? "Google" : "Rápido, de respaldo" }))].map((o) => (
+              <button key={o.id} type="button" role="menuitemradio" aria-checked={(elegido ? proveedor : "auto") === o.id} onClick={() => elegir(o.id)}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition hover:bg-slate-100">
+                <span><span className="block font-semibold text-slate-800">{o.nombre}</span><span className="block text-xs text-slate-500">{o.nota}</span></span>
+                {(elegido ? proveedor : "auto") === o.id && <Icon name="check" className="h-4 w-4 text-emerald-600" />}
+              </button>
+            ))}
+          </div>
+        )}
+        <button type="button" onClick={() => setMenu(!menu)} aria-haspopup="menu" aria-expanded={menu} aria-label={`Modelo de IA: ${etiqueta}`} title={`Modelo: ${etiqueta}`}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-emerald-300 hover:text-emerald-700 active:scale-95">
+          <Icon name="plus" className={`h-5 w-5 transition-transform ${menu ? "rotate-45" : ""}`} />
+        </button>
         <label className="sr-only" htmlFor="pregunta">Escribe tu pregunta</label>
         <textarea id="pregunta" ref={caja} rows={1} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={alTeclear}
                   maxLength={4000} placeholder="Escribe tu pregunta…" disabled={estado ? !estado.disponible : false}
@@ -139,7 +177,7 @@ export default function Asistente() {
           <Icon name="enviar" className="h-5 w-5" />
         </Button>
       </form>
-      {estado?.disponible && <p className="mt-1.5 text-center text-[11px] text-slate-400">La IA puede equivocarse: revisa las cifras importantes. Usa {estado.proveedores.join(" y ")}.</p>}
+      {estado?.disponible && <p className="mt-1.5 text-center text-[11px] text-slate-400">La IA puede equivocarse: revisa las cifras importantes. Modelo: <button type="button" onClick={() => setMenu(true)} className="font-semibold underline-offset-2 hover:underline">{etiqueta}</button>.</p>}
     </div>
   );
 }

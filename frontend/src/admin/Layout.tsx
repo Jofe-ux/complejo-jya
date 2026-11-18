@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNoIndex } from "../lib/seo";
+import { ErrorBoundary } from "../lib/ErrorBoundary";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
@@ -207,7 +208,7 @@ export default function Layout() {
 
       <main className="px-4 py-6 sm:px-6 lg:ml-64 lg:px-10 lg:py-8 print:ml-0 print:p-0">
         <div key={pathname} className="mx-auto max-w-6xl animate-fade-up">
-          <Outlet />
+          <ErrorBoundary key={pathname}><Outlet /></ErrorBoundary>
         </div>
       </main>
     </div>

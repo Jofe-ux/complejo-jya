@@ -193,3 +193,13 @@ class OrdenTests(Base):
             Categoria.objects.create(nombre=n, edad_min=6 + i, edad_max=8 + i, orden=[2, 0, 1][i])
         self.assertEqual([c["nombre"] for c in self.admin.get("/api/escuela/categorias/").json()], ["Sub-6", "Sub-10", "Sub-14"])
         self.assertEqual([c["nombre"] for c in self.admin.get("/api/escuela/resumen/").json()["por_categoria"]], ["Sub-6", "Sub-10", "Sub-14"])
+
+
+class ListasSinPaginarTests(Base):
+    def test_las_listas_del_panel_son_arreglos_simples(self):
+        a = self.alumno()
+        PagoEscuela.objects.create(alumno=a, modalidad="mensual", monto=100, desde=date.today(), hasta=date.today() + timedelta(days=29))
+        for url in ("pagos", "alumnos", "categorias", "tarifas"):
+            self.assertIsInstance(self.admin.get(f"/api/escuela/{url}/").json(), list, url)
+        mes = date.today().strftime("%Y-%m")
+        self.assertEqual(len(self.admin.get(f"/api/escuela/pagos/?mes={mes}").json()), 1)

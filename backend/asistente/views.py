@@ -51,13 +51,14 @@ class MensajeSerializer(serializers.Serializer):
 
 
 class ChatSerializer(serializers.Serializer):
+    proveedor = serializers.ChoiceField(choices=["auto", "gemini", "groq"], required=False, default="auto")
     mensajes = MensajeSerializer(many=True, allow_empty=False, max_length=60)
 
 
 @api_view(["GET"])
 def estado(request):
     p = proveedores.disponibles()
-    return Response({"disponible": bool(p), "proveedores": [proveedores.PROVEEDORES[k]["nombre"] for k in p]})
+    return Response({"disponible": bool(p), "proveedores": [{"id": k, "nombre": proveedores.PROVEEDORES[k]["nombre"]} for k in p]})
 
 
 @api_view(["POST"])
@@ -66,6 +67,7 @@ def chat(request):
     ser = ChatSerializer(data=request.data)
     ser.is_valid(raise_exception=True)
     historial = ser.validated_data["mensajes"][-MAX_HISTORIAL:]
+    preferido = None if ser.validated_data["proveedor"] == "auto" else ser.validated_data["proveedor"]
     if historial[-1]["role"] != "user":
         return Response({"detail": "El último mensaje debe ser tuyo."}, status=400)
     while historial and historial[0]["role"] != "user":
@@ -75,7 +77,7 @@ def chat(request):
     propuestas, proveedor_usado, texto = [], "", ""
     try:
         for _ in range(MAX_VUELTAS):
-            msg, proveedor_usado = proveedores.completar(mensajes, h.DEFINICIONES)
+            msg, proveedor_usado = proveedores.completar(mensajes, h.DEFINICIONES, preferido)
             llamadas = msg.get("tool_calls") or []
             if not llamadas:
                 texto = (msg.get("content") or "").strip()
@@ -104,10 +106,11 @@ def chat(request):
     except proveedores.SinProveedores as e:
         logger.warning("Asistente sin proveedor: %s", e)
         sin_claves = not proveedores.disponibles()
-        return Response({
-            "detail": ("El asistente aún no está activado: falta la clave de Gemini o Groq en el servidor."
-                       if sin_claves else "El asistente no pudo responder ahora (límite de uso o conexión). Intenta de nuevo en un minuto."),
-        }, status=503)
+        if sin_claves:
+            detalle = "El asistente aún no está activado: falta la clave de Gemini o Groq en el servidor."
+        else:
+            detalle = "El asistente no pudo responder: " + " · ".join(e.detalles) + ". Prueba con el otro modelo o intenta en un minuto."
+        return Response({"detail": detalle}, status=503)
 
     if not texto and propuestas:
         texto = "Esto es lo que haré si confirmas:"

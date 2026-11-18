@@ -61,7 +61,15 @@ def _llamar(clave: str, mensajes: list[dict], herramientas: list[dict] | None) -
         with urllib.request.urlopen(peticion, timeout=TIEMPO_ESPERA) as r:  # noqa: S310 (https fijo)
             datos = json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
-        raise ErrorProveedor(f"{cfg['nombre']} respondió con error {e.code}") from e
+        try:
+            motivo = json.loads(e.read().decode("utf-8", "replace"))
+            motivo = motivo[0] if isinstance(motivo, list) and motivo else motivo
+            motivo = (motivo.get("error") or {}) if isinstance(motivo, dict) else {}
+            motivo = motivo.get("message", "") if isinstance(motivo, dict) else str(motivo)
+        except Exception:
+            motivo = ""
+        motivo = " ".join(str(motivo).split())[:200]
+        raise ErrorProveedor(f"{cfg['nombre']} respondió con error {e.code}" + (f": {motivo}" if motivo else "")) from e
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
         raise ErrorProveedor(f"No se pudo conectar con {cfg['nombre']}") from e
     try:
@@ -70,9 +78,16 @@ def _llamar(clave: str, mensajes: list[dict], herramientas: list[dict] | None) -
         raise ErrorProveedor(f"{cfg['nombre']} devolvió una respuesta inesperada") from e
 
 
-def completar(mensajes: list[dict], herramientas: list[dict] | None = None) -> tuple[dict, str]:
-    """Pide la siguiente respuesta. Devuelve (mensaje, proveedor_usado)."""
+def completar(mensajes: list[dict], herramientas: list[dict] | None = None, preferido: str | None = None) -> tuple[dict, str]:
+    """Pide la siguiente respuesta. Devuelve (mensaje, proveedor_usado).
+
+    Con `preferido` («gemini» o «groq») se usa solo ese; sin él se prueban todos y el segundo respalda al primero.
+    """
     claves = disponibles()
+    if preferido:
+        if preferido not in claves:
+            raise SinProveedores([f"{PROVEEDORES.get(preferido, {}).get('nombre', preferido)} no está configurado en el servidor."])
+        claves = [preferido]
     if not claves:
         raise SinProveedores(["Falta configurar GEMINI_API_KEY o GROQ_API_KEY en el servidor."])
     fallos = []

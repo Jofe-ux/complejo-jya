@@ -134,6 +134,41 @@ class ChatTests(Base):
             r = self.c.post("/api/asistente/chat/", cuerpo, format="json")
             self.assertEqual(r.status_code, 400, cuerpo)
 
+    def test_se_puede_elegir_el_proveedor(self):
+        usados = []
+
+        def falso(clave, mensajes, herramientas):
+            usados.append(clave)
+            return respuesta("ok")
+
+        with mock.patch.object(proveedores, "_llamar", side_effect=falso):
+            r = self.c.post("/api/asistente/chat/", {"proveedor": "groq", "mensajes": [{"role": "user", "content": "hola"}]}, format="json")
+        self.assertEqual((usados, r.json()["proveedor"]), (["groq"], "Groq"))
+
+    def test_proveedor_elegido_sin_clave_no_cae_en_el_otro(self):
+        with mock.patch.dict("os.environ", {"GROQ_API_KEY": ""}), mock.patch.object(proveedores, "_llamar") as m:
+            r = self.c.post("/api/asistente/chat/", {"proveedor": "groq", "mensajes": [{"role": "user", "content": "hola"}]}, format="json")
+        self.assertEqual(r.status_code, 503)
+        self.assertFalse(m.called)
+
+    def test_el_error_explica_que_fallo(self):
+        with mock.patch.object(proveedores, "_llamar", side_effect=proveedores.ErrorProveedor("Gemini respondió con error 429: cuota")):
+            r = self.c.post("/api/asistente/chat/", {"mensajes": [{"role": "user", "content": "hola"}]}, format="json")
+        self.assertIn("429", r.json()["detail"])
+
+    def test_esquemas_de_herramientas_compatibles_con_gemini(self):
+        from . import herramientas as h
+
+        for d in h.DEFINICIONES:
+            par = d["function"].get("parameters")
+            if par is not None:
+                self.assertTrue(par["properties"], d["function"]["name"])
+                self.assertNotEqual(par.get("required"), [], d["function"]["name"])
+
+    def test_estado_lista_los_proveedores_con_clave(self):
+        with mock.patch.dict("os.environ", {"GEMINI_API_KEY": "x", "GROQ_API_KEY": ""}):
+            self.assertEqual(self.c.get("/api/asistente/estado/").json()["proveedores"], [{"id": "gemini", "nombre": "Gemini"}])
+
     def test_prioriza_el_proveedor_configurado(self):
         with mock.patch.dict("os.environ", {"ASISTENTE_PROVEEDOR_PRINCIPAL": "groq"}):
             self.assertEqual(proveedores.disponibles(), ["groq", "gemini"])

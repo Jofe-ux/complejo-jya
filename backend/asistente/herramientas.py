@@ -228,10 +228,12 @@ ESCRITURA = {f.__name__: f for f in (crear_alumno, registrar_pago_escuela, cambi
 
 
 def _t(nombre, descripcion, props=None, requeridos=()):
-    return {"type": "function", "function": {
-        "name": nombre, "description": descripcion,
-        "parameters": {"type": "object", "properties": props or {}, "required": list(requeridos)},
-    }}
+    funcion = {"name": nombre, "description": descripcion}
+    if props:  # Gemini rechaza esquemas con «properties» o «required» vacíos
+        funcion["parameters"] = {"type": "object", "properties": props}
+        if requeridos:
+            funcion["parameters"]["required"] = list(requeridos)
+    return {"type": "function", "function": funcion}
 
 
 S, I = {"type": "string"}, {"type": "integer"}

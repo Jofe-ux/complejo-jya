@@ -67,6 +67,7 @@ class TarifaViewSet(viewsets.ModelViewSet):
 
 class PagoViewSet(viewsets.ModelViewSet):
     serializer_class = PagoSerializer
+    pagination_class = None
     http_method_names = ["get", "post", "delete", "head", "options"]
 
     def get_queryset(self):

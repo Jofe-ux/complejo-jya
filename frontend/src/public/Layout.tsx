@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Icon } from "../lib/iconos";
+import { ErrorBoundary } from "../lib/ErrorBoundary";
 import { useComplejo, useEscuelaPub, useGaleriaPub, usePaginasPub, waUrl } from "./datos";
 import { BotonLink } from "./ui";
 
@@ -98,7 +99,7 @@ export default function PublicLayout() {
       </header>
 
       <main id="contenido" className="flex-1">
-        <Outlet />
+        <ErrorBoundary key={pathname}><Outlet /></ErrorBoundary>
       </main>
 
       <footer className="relative overflow-hidden bg-slate-950 text-slate-300">
