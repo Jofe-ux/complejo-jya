@@ -15,6 +15,11 @@ from pagos.views import MetodoPagoViewSet
 from promociones.views import PromocionViewSet
 from resenas.views import ResenaViewSet
 from contenido.views import FotoViewSet, PaginaViewSet, galeria_publica, pagina_publica, paginas_publicas
+from asistente.views import chat as asistente_chat, confirmar as asistente_confirmar, estado as asistente_estado
+from escuela.views import (
+    AlumnoViewSet, CategoriaViewSet, ConfiguracionEscuelaView, PagoViewSet, TarifaViewSet as TarifaEscuelaViewSet, escuela_publica,
+    resumen as resumen_escuela,
+)
 from reportes.views import reporte, reporte_excel
 from reservas.views_admin import ReservaViewSet, caja, calendario, resumen
 from reservas.views_recurrentes import ReservaRecurrenteViewSet
@@ -32,6 +37,10 @@ router.register("promociones", PromocionViewSet, basename="promocion")
 router.register("resenas", ResenaViewSet, basename="resena")
 router.register("paginas", PaginaViewSet, basename="pagina")
 router.register("galeria", FotoViewSet, basename="foto")
+router.register("escuela/categorias", CategoriaViewSet, basename="escuela-categoria")
+router.register("escuela/alumnos", AlumnoViewSet, basename="escuela-alumno")
+router.register("escuela/tarifas", TarifaEscuelaViewSet, basename="escuela-tarifa")
+router.register("escuela/pagos", PagoViewSet, basename="escuela-pago")
 
 urlpatterns = [
     path("favicon.ico", favicon, name="favicon"),
@@ -57,6 +66,12 @@ urlpatterns = [
     path("api/reportes/excel/", reporte_excel, name="reporte-excel"),
     path("api/public/paginas/", paginas_publicas, name="publico-paginas"),
     path("api/public/paginas/<slug:slug>/", pagina_publica, name="publico-pagina"),
+    path("api/asistente/estado/", asistente_estado, name="asistente-estado"),
+    path("api/asistente/chat/", asistente_chat, name="asistente-chat"),
+    path("api/asistente/confirmar/", asistente_confirmar, name="asistente-confirmar"),
+    path("api/escuela/configuracion/", ConfiguracionEscuelaView.as_view(), name="escuela-configuracion"),
+    path("api/escuela/resumen/", resumen_escuela, name="escuela-resumen"),
+    path("api/public/escuela/", escuela_publica, name="publico-escuela"),
     path("api/public/galeria/", galeria_publica, name="publico-galeria"),
     path("api/", include(router.urls)),
 ]

@@ -8,7 +8,7 @@ export default function CanchasPage() {
   return (
     <Seccion h1 titulo="Nuestras canchas" subtitulo="Fotos, horarios y precios. Reserva la que más te guste.">
       {isLoading ? <Cargando /> : data && data.length > 0 ? (
-        <div className="grid gap-6 md:grid-cols-2">{data.map((c) => <TarjetaCancha key={c.id} c={c} completa />)}</div>
+        <div className="grid grid-cols-2 gap-3 sm:gap-6">{data.map((c) => <TarjetaCancha key={c.id} c={c} completa />)}</div>
       ) : (
         <p className="text-slate-500">Pronto publicaremos nuestras canchas.</p>
       )}

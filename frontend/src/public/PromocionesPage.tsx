@@ -9,7 +9,7 @@ export default function PromocionesPage() {
   return (
     <Seccion h1 titulo="Promociones" subtitulo="Descuentos para jugar más por menos. Los cupones se escriben al reservar.">
       {promos.isLoading ? <Cargando /> : promos.data && promos.data.length > 0 ? (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
           {promos.data.map((p) => <TarjetaPromo key={p.id} p={p} canchas={canchas.data ?? []} />)}
         </div>
       ) : (

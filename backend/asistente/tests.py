@@ -1,0 +1,150 @@
+import json
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from escuela.models import Alumno, Categoria, PagoEscuela, Tarifa
+
+from . import proveedores
+
+CLAVES = {"GEMINI_API_KEY": "g-test", "GROQ_API_KEY": "q-test"}
+
+
+def respuesta(texto=None, llamadas=None):
+    msg = {"role": "assistant", "content": texto}
+    if llamadas:
+        msg["tool_calls"] = [{"id": f"c{i}", "type": "function", "function": {"name": n, "arguments": json.dumps(a)}}
+                             for i, (n, a) in enumerate(llamadas)]
+    return msg
+
+
+class Base(TestCase):
+    def setUp(self):
+        self.c = APIClient()
+        self.user = get_user_model().objects.create_user("admin", password="x", is_staff=True)
+        self.c.force_authenticate(self.user)
+        p = mock.patch.dict("os.environ", CLAVES)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def chat(self, *respuestas, texto="hola"):
+        with mock.patch.object(proveedores, "_llamar", side_effect=[(r if isinstance(r, Exception) else r) for r in respuestas]) as m:
+            r = self.c.post("/api/asistente/chat/", {"mensajes": [{"role": "user", "content": texto}]}, format="json")
+        return r, m
+
+
+class ChatTests(Base):
+    def test_requiere_administrador(self):
+        r = APIClient().post("/api/asistente/chat/", {"mensajes": [{"role": "user", "content": "hola"}]}, format="json")
+        self.assertIn(r.status_code, (401, 403))
+
+    def test_respuesta_simple(self):
+        r, m = self.chat(respuesta("Hola, ¿en qué te ayudo?"))
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["respuesta"], "Hola, ¿en qué te ayudo?")
+        self.assertEqual(r.json()["proveedor"], "Gemini")
+        # el sistema y las herramientas viajan en la petición
+        mensajes = m.call_args.args[1]
+        self.assertEqual(mensajes[0]["role"], "system")
+
+    def test_usa_herramienta_de_lectura_con_datos_reales(self):
+        sub = Categoria.objects.create(nombre="Sub-10", edad_min=8, edad_max=10)
+        Alumno.objects.create(nombres="Luis", fecha_nacimiento="2016-01-01", categoria=sub, tutor_nombre="Ana", tutor_telefono="71234567")
+        r, m = self.chat(respuesta(llamadas=[("listar_alumnos", {"categoria": "Sub-10"})]), respuesta("Hay 1 alumno."))
+        self.assertEqual(r.json()["respuesta"], "Hay 1 alumno.")
+        enviado = m.call_args_list[1].args[1]
+        herramienta = next(x for x in enviado if x["role"] == "tool")
+        self.assertIn("Luis", herramienta["content"])
+
+    def test_error_de_herramienta_vuelve_al_modelo_sin_romper(self):
+        r, m = self.chat(respuesta(llamadas=[("listar_alumnos", {"categoria": "Inexistente"})]), respuesta("No existe esa categoría."))
+        self.assertEqual(r.status_code, 200)
+        tool = next(x for x in m.call_args_list[1].args[1] if x["role"] == "tool")
+        self.assertIn("error", tool["content"])
+
+    def test_herramienta_desconocida_no_ejecuta_nada(self):
+        r, m = self.chat(respuesta(llamadas=[("borrar_todo", {})]), respuesta("No puedo."))
+        self.assertEqual(r.status_code, 200)
+
+    def test_la_escritura_solo_se_propone(self):
+        sub = Categoria.objects.create(nombre="Sub-10", edad_min=8, edad_max=10)
+        a = Alumno.objects.create(nombres="Luis", fecha_nacimiento="2016-01-01", categoria=sub, tutor_nombre="Ana", tutor_telefono="71234567")
+        Tarifa.objects.create(modalidad="mensual", monto=100)
+        r, _ = self.chat(respuesta(llamadas=[("registrar_pago_escuela", {"alumno_id": a.pk, "modalidad": "mensual"})]), respuesta("Listo, propuse el pago."))
+        j = r.json()
+        self.assertEqual(len(j["propuestas"]), 1)
+        self.assertIn("Luis", j["propuestas"][0]["descripcion"])
+        self.assertEqual(PagoEscuela.objects.count(), 0)  # todavía nada guardado
+
+    def test_confirmar_aplica_la_accion(self):
+        sub = Categoria.objects.create(nombre="Sub-10", edad_min=8, edad_max=10)
+        a = Alumno.objects.create(nombres="Luis", fecha_nacimiento="2016-01-01", categoria=sub, tutor_nombre="Ana", tutor_telefono="71234567")
+        Tarifa.objects.create(modalidad="mensual", monto=100)
+        r, _ = self.chat(respuesta(llamadas=[("registrar_pago_escuela", {"alumno_id": a.pk, "modalidad": "mensual"})]), respuesta("ok"))
+        token = r.json()["propuestas"][0]["token"]
+        r2 = self.c.post("/api/asistente/confirmar/", {"token": token}, format="json")
+        self.assertEqual(r2.status_code, 200, r2.content)
+        self.assertEqual(PagoEscuela.objects.get().registrado_por, "admin")
+
+    def test_confirmar_rechaza_tokens_falsos_o_de_otro_usuario(self):
+        self.assertEqual(self.c.post("/api/asistente/confirmar/", {"token": "falso"}, format="json").status_code, 400)
+        otro = APIClient()
+        otro.force_authenticate(get_user_model().objects.create_user("otro", password="x", is_staff=True))
+        sub = Categoria.objects.create(nombre="S", edad_min=1, edad_max=2)
+        r, _ = self.chat(respuesta(llamadas=[("cambiar_categoria_alumno", {"alumno_id": 1, "categoria_id": sub.pk})]), respuesta("ok"))
+        self.assertEqual(otro.post("/api/asistente/confirmar/", {"token": r.json()["propuestas"][0]["token"]}, format="json").status_code, 403)
+
+    def test_confirmar_muestra_errores_de_validacion(self):
+        r, _ = self.chat(respuesta(llamadas=[("crear_alumno", {"nombres": "X", "fecha_nacimiento": "2999-01-01", "tutor_nombre": "Y", "tutor_telefono": "71234567"})]), respuesta("ok"))
+        r2 = self.c.post("/api/asistente/confirmar/", {"token": r.json()["propuestas"][0]["token"]}, format="json")
+        self.assertEqual(r2.status_code, 400)
+        self.assertIn("fecha_nacimiento", r2.json()["detail"])
+
+    def test_si_gemini_falla_usa_groq(self):
+        usados = []
+
+        def falso(clave, mensajes, herramientas):
+            usados.append(clave)
+            if clave == "gemini":
+                raise proveedores.ErrorProveedor("cuota")
+            return respuesta("Respondí con Groq")
+
+        with mock.patch.object(proveedores, "_llamar", side_effect=falso):
+            r = self.c.post("/api/asistente/chat/", {"mensajes": [{"role": "user", "content": "hola"}]}, format="json")
+        self.assertEqual(usados, ["gemini", "groq"])
+        self.assertEqual(r.json()["proveedor"], "Groq")
+
+    def test_si_todos_fallan_da_un_mensaje_claro(self):
+        with mock.patch.object(proveedores, "_llamar", side_effect=proveedores.ErrorProveedor("x")):
+            r = self.c.post("/api/asistente/chat/", {"mensajes": [{"role": "user", "content": "hola"}]}, format="json")
+        self.assertEqual(r.status_code, 503)
+
+    def test_sin_claves(self):
+        with mock.patch.dict("os.environ", {"GEMINI_API_KEY": "", "GROQ_API_KEY": ""}):
+            r = self.c.post("/api/asistente/chat/", {"mensajes": [{"role": "user", "content": "hola"}]}, format="json")
+            self.assertEqual(r.status_code, 503)
+            self.assertIn("clave", r.json()["detail"])
+            self.assertFalse(self.c.get("/api/asistente/estado/").json()["disponible"])
+
+    def test_valida_la_entrada(self):
+        for cuerpo in ({}, {"mensajes": []}, {"mensajes": [{"role": "system", "content": "x"}]},
+                       {"mensajes": [{"role": "user", "content": "x" * 5000}]}, {"mensajes": [{"role": "assistant", "content": "x"}]}):
+            r = self.c.post("/api/asistente/chat/", cuerpo, format="json")
+            self.assertEqual(r.status_code, 400, cuerpo)
+
+    def test_prioriza_el_proveedor_configurado(self):
+        with mock.patch.dict("os.environ", {"ASISTENTE_PROVEEDOR_PRINCIPAL": "groq"}):
+            self.assertEqual(proveedores.disponibles(), ["groq", "gemini"])
+
+    def test_la_clave_nunca_aparece_en_respuestas(self):
+        r, _ = self.chat(respuesta("hola"))
+        self.assertNotIn("g-test", r.content.decode())
+        self.assertNotIn("q-test", r.content.decode())
+
+    def test_actualizar_aviso(self):
+        r, _ = self.chat(respuesta(llamadas=[("actualizar_aviso_sitio", {"texto": "Feriado: abrimos a las 10", "activo": True, "tipo": "alerta"})]), respuesta("ok"))
+        self.c.post("/api/asistente/confirmar/", {"token": r.json()["propuestas"][0]["token"]}, format="json")
+        publico = APIClient().get("/api/public/complejo/").json()
+        self.assertEqual(publico["aviso"], {"tipo": "alerta", "texto": "Feriado: abrimos a las 10"})

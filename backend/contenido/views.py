@@ -6,6 +6,9 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from core.models import ConfiguracionComplejo
+
+from .defaults import CLAVES, contenido_por_defecto
 from .models import FotoGaleria, Pagina
 from .serializers import FotoSerializer, PaginaSerializer
 
@@ -14,6 +17,21 @@ class PaginaViewSet(viewsets.ModelViewSet):
     queryset = Pagina.objects.all()
     serializer_class = PaginaSerializer
     pagination_class = None
+
+    def destroy(self, request, *args, **kwargs):
+        if self.get_object().clave:
+            return Response({"detail": "Esta página es parte del sitio: puedes editarla u ocultarla, pero no eliminarla."}, status=400)
+        return super().destroy(request, *args, **kwargs)
+
+    @action(detail=True, methods=["post"])
+    def restaurar(self, request, pk=None):
+        """Vuelve a poner el texto original de una página de sistema."""
+        pagina = self.get_object()
+        if pagina.clave not in CLAVES:
+            return Response({"detail": "Esta página no tiene un texto original."}, status=400)
+        pagina.contenido = contenido_por_defecto(pagina.clave, ConfiguracionComplejo.obtener())
+        pagina.save(update_fields=["contenido", "actualizado"])
+        return Response(self.get_serializer(pagina).data)
 
 
 class FotoViewSet(viewsets.ModelViewSet):

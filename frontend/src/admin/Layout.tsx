@@ -19,6 +19,8 @@ const grupos: { titulo: string; links: Enlace[] }[] = [
       { to: "/admin/verificar", label: "Por verificar", icon: "verificar" },
       { to: "/admin/reservas", label: "Reservas", icon: "lista" },
       { to: "/admin/clientes", label: "Clientes", icon: "users" },
+      { to: "/admin/escuela", label: "Escuela de fútbol", icon: "balon" },
+      { to: "/admin/asistente", label: "Asistente IA", icon: "chat" },
     ],
   },
   {

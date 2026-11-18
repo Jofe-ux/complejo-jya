@@ -54,6 +54,16 @@ class ConfiguracionComplejo(models.Model):
         "Máximo de reprogramaciones por reserva", default=1
     )
 
+    # Aviso destacado que se muestra arriba en todo el sitio (feriados, mantenimiento, promociones…).
+    class TipoAviso(models.TextChoices):
+        INFO = "info", "Informativo"
+        ALERTA = "alerta", "Importante"
+        EXITO = "exito", "Buena noticia"
+
+    aviso_activo = models.BooleanField("Mostrar aviso en el sitio", default=False)
+    aviso_tipo = models.CharField(max_length=10, choices=TipoAviso.choices, default=TipoAviso.INFO)
+    aviso_texto = models.CharField(max_length=300, blank=True)
+
     class Meta:
         verbose_name = "Configuración del complejo"
         verbose_name_plural = "Configuración del complejo"

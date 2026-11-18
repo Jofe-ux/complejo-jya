@@ -47,6 +47,10 @@ export function aInputLocal(iso: string): string {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 
+/** «15 nov 2026» a partir de AAAA-MM-DD (sin cambios de zona horaria). */
+export const fechaDia = (f: string) =>
+  new Intl.DateTimeFormat("es-BO", { timeZone: "UTC", day: "2-digit", month: "short", year: "numeric" }).format(new Date(`${f}T00:00:00Z`));
+
 export const capitalizar = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const bs = (v: string | number | null | undefined) =>

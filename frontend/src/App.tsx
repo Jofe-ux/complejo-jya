@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, RequireAuth } from "./admin/auth";
+import { useComplejo } from "./public/datos";
+import { enlace } from "./lib/seo";
 
 // Carga diferida por ruta: el visitante del sitio no descarga el panel, y el panel no descarga el sitio.
 const PublicLayout = lazy(() => import("./public/Layout"));
@@ -12,6 +14,7 @@ const MiReserva = lazy(() => import("./public/MiReserva"));
 const ResenasPage = lazy(() => import("./public/ResenasPage"));
 const PaginaPublica = lazy(() => import("./public/PaginaPublica"));
 const GaleriaPublica = lazy(() => import("./public/GaleriaPublica"));
+const EscuelaPage = lazy(() => import("./public/EscuelaPage"));
 
 const Layout = lazy(() => import("./admin/Layout"));
 const Login = lazy(() => import("./admin/pages/Login"));
@@ -31,6 +34,8 @@ const Paginas = lazy(() => import("./admin/pages/Paginas"));
 const Galeria = lazy(() => import("./admin/pages/Galeria"));
 const Configuracion = lazy(() => import("./admin/pages/Configuracion"));
 const Perfil = lazy(() => import("./admin/pages/Perfil"));
+const Escuela = lazy(() => import("./admin/pages/Escuela"));
+const Asistente = lazy(() => import("./admin/pages/Asistente"));
 
 function Espera() {
   return (
@@ -67,9 +72,24 @@ function PrecargaPublica() {
   return null;
 }
 
+/** Pone el logo que subió el administrador como ícono de la pestaña (y de «añadir a inicio»).
+ *  Se usa directamente la imagen guardada: así no depende de que el servidor regenere el ícono ni de cachés viejas. */
+function IconoDelSitio() {
+  const { data } = useComplejo();
+  const logo = data?.logo;
+  useEffect(() => {
+    if (!logo) return;
+    document.head.querySelectorAll('link[rel="icon"]').forEach((el) => el.remove());
+    enlace("icon", logo);
+    enlace("apple-touch-icon", logo);
+  }, [logo]);
+  return null;
+}
+
 export default function App() {
   return (
     <AuthProvider>
+      <IconoDelSitio />
       <PrecargaPublica />
       <Suspense fallback={<Espera />}>
         <Routes>
@@ -81,6 +101,7 @@ export default function App() {
             <Route path="/mi-reserva" element={<MiReserva />} />
             <Route path="/resenas" element={<ResenasPage />} />
             <Route path="/galeria" element={<GaleriaPublica />} />
+            <Route path="/escuela" element={<EscuelaPage />} />
             <Route path="/p/:slug" element={<PaginaPublica />} />
             <Route path="*" element={<NoEncontrada />} />
           </Route>
@@ -102,6 +123,8 @@ export default function App() {
             <Route path="bloqueos" element={<Bloqueos />} />
             <Route path="configuracion" element={<Configuracion />} />
             <Route path="perfil" element={<Perfil />} />
+            <Route path="escuela" element={<Escuela />} />
+            <Route path="asistente" element={<Asistente />} />
           </Route>
         </Routes>
       </Suspense>

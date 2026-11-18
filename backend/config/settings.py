@@ -53,6 +53,8 @@ INSTALLED_APPS = [
     "resenas",
     "contenido",
     "reportes",
+    "escuela",
+    "asistente",
 ]
 
 MIDDLEWARE = [
@@ -172,7 +174,8 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "reserva": "20/hour", "consulta": "60/hour", "cupon": "30/hour",
         "login": "10/hour",       # por IP + usuario: frena adivinar contraseñas sin bloquear al dueño real
-        "login_ip": "60/hour",    # por IP, sea cual sea el usuario
+        "login_ip": "60/hour",
+        "asistente": "120/hour",    # por IP, sea cual sea el usuario
     },
     # Número de proxies de confianza delante de la app (nginx = 1) para leer la IP real del cliente.
     "NUM_PROXIES": int(os.environ["NUM_PROXIES"]) if os.environ.get("NUM_PROXIES") else None,

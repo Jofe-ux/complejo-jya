@@ -11,8 +11,8 @@ class PaginaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Pagina
-        fields = ["id", "titulo", "slug", "contenido", "visible", "en_menu", "orden", "actualizado"]
-        read_only_fields = ["actualizado"]
+        fields = ["id", "clave", "titulo", "slug", "contenido", "visible", "en_menu", "orden", "actualizado"]
+        read_only_fields = ["clave", "actualizado"]
 
     def validate(self, attrs):
         slug = attrs.get("slug", self.instance.slug if self.instance else "")

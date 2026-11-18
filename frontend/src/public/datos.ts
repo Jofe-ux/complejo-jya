@@ -13,6 +13,7 @@ export type Complejo = {
   direccion: string; mapa_url: string | null; moneda: string; adelanto_modo: "ninguno" | "porcentaje" | "monto";
   adelanto_valor: string; retencion_qr_min: number; retencion_efectivo_min: number;
   cancelacion_horas_min: number; reprogramaciones_max: number;
+  aviso: { tipo: "info" | "alerta" | "exito"; texto: string } | null;
 };
 
 export type CanchaPub = {
@@ -26,6 +27,14 @@ export type PromoPub = {
   canchas: number[]; dias_semana: number[]; hora_desde: string | null; hora_hasta: string | null;
   fecha_inicio: string | null; fecha_fin: string | null;
 };
+
+export type EscuelaPub =
+  | { activa: false }
+  | {
+      activa: true; nombre: string; descripcion: string; horarios: string; requisitos: string; moneda: string;
+      categorias: { nombre: string; edad_min: number; edad_max: number; horario: string; entrenador: string; descripcion: string }[];
+      tarifas: { modalidad: string; modalidad_display: string; monto: string; detalle: string; categoria: string | null }[];
+    };
 
 export type ResenaPub = { autor: string; calificacion: number; comentario: string; respuesta: string; fecha: string; cancha: string | null };
 export type ResenasData = { promedio: number | null; total: number; resenas: ResenaPub[] };
@@ -61,6 +70,7 @@ export type PaginaMenu = { titulo: string; slug: string; en_menu: boolean };
 export type FotoPub = { id: number; imagen: string; pie: string };
 export const usePaginasPub = () => useQuery(q<PaginaMenu[]>(["pub", "paginas"], "/api/public/paginas/"));
 export const useGaleriaPub = () => useQuery(q<FotoPub[]>(["pub", "galeria"], "/api/public/galeria/"));
+export const useEscuelaPub = () => useQuery(q<EscuelaPub>(["pub", "escuela"], "/api/public/escuela/"));
 export const useMetodosPub = () => useQuery(q<MetodosPub>(["pub", "metodos"], "/api/public/metodos-pago/"));
 
 const DESCRIPCION_BASE = "Reserva tu cancha de fútbol 7 o wally. Elige tu horario, paga tu adelanto y listo.";

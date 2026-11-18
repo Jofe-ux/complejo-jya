@@ -30,7 +30,7 @@ function DatosPersonales({ user, onGuardado }: { user: User; onGuardado: (u: Use
   const enviar = (e: FormEvent) => { e.preventDefault(); setError(""); guardar.mutate(); };
 
   return (
-    <Card className="p-6">
+    <Card className="p-4 sm:p-6">
       <form onSubmit={enviar} className="space-y-5">
         <div>
           <h2 className="text-lg font-bold tracking-tight">Datos personales</h2>
@@ -75,7 +75,7 @@ function CambiarPassword() {
   const colores = ["bg-slate-200", "bg-red-400", "bg-amber-400", "bg-lime-400", "bg-emerald-500"];
 
   return (
-    <Card className="p-6">
+    <Card className="p-4 sm:p-6">
       <form onSubmit={enviar} className="space-y-5">
         <div>
           <h2 className="text-lg font-bold tracking-tight">Contraseña</h2>
@@ -110,28 +110,28 @@ export default function Perfil() {
     <>
       <PageHeader title="Mi perfil" subtitle="Administra tu cuenta, tu foto y tu contraseña." />
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <DatosPersonales key={user.id} user={user} onGuardado={setUser} />
-          <CambiarPassword />
-        </div>
-        <aside>
-          <Card className="sticky top-6 overflow-hidden text-center">
-            <div className="h-20 bg-gradient-to-br from-emerald-700 via-emerald-800 to-slate-900" />
-            <div className="-mt-12 px-6 pb-6">
-              <Avatar user={user} className="mx-auto h-24 w-24 text-3xl !ring-4 !ring-white" />
+        <aside className="lg:col-start-3 lg:row-start-1">
+          <Card className="lg:sticky lg:top-6 overflow-hidden text-center">
+            <div className="h-14 bg-gradient-to-br from-emerald-700 via-emerald-800 to-slate-900" />
+            <div className="-mt-10 px-5 pb-5 sm:-mt-12 sm:px-6 sm:pb-6">
+              <Avatar user={user} className="mx-auto h-20 w-20 text-3xl sm:h-24 sm:w-24 !ring-4 !ring-white" />
               <p className="mt-3 text-lg font-extrabold tracking-tight">{user.nombre}</p>
               <p className="text-sm text-slate-500">@{user.username}</p>
               <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-600/20">
                 <Icon name="escudo" className="h-3.5 w-3.5" /> Administrador
               </span>
-              <dl className="mt-5 space-y-3 border-t border-slate-100 pt-4 text-left text-sm">
-                {user.email && <div><dt className="text-xs font-semibold uppercase tracking-wider text-slate-400">Correo</dt><dd className="break-all text-slate-700">{user.email}</dd></div>}
+              <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 text-left text-sm lg:grid-cols-1">
+                {user.email && <div className="col-span-2 lg:col-span-1"><dt className="text-xs font-semibold uppercase tracking-wider text-slate-400">Correo</dt><dd className="break-all text-slate-700">{user.email}</dd></div>}
                 <div><dt className="text-xs font-semibold uppercase tracking-wider text-slate-400">Último acceso</dt><dd className="text-slate-700">{user.ultimo_acceso ? fechaHora(user.ultimo_acceso) : "—"}</dd></div>
                 <div><dt className="text-xs font-semibold uppercase tracking-wider text-slate-400">Cuenta creada</dt><dd className="text-slate-700">{fechaHora(user.creado)}</dd></div>
               </dl>
             </div>
           </Card>
         </aside>
+        <div className="min-w-0 space-y-6 lg:col-span-2 lg:col-start-1 lg:row-start-1">
+          <DatosPersonales key={user.id} user={user} onGuardado={setUser} />
+          <CambiarPassword />
+        </div>
       </div>
     </>
   );

@@ -9,6 +9,7 @@ Si el logo cambia, todo se regenera solo (la caché depende del nombre del archi
 import hashlib
 import io
 import json
+import logging
 from pathlib import Path
 
 from django.core.cache import cache
@@ -18,6 +19,8 @@ from django.views.decorators.http import require_GET
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .models import ConfiguracionComplejo
+
+logger = logging.getLogger(__name__)
 
 VERDE = (10, 117, 68)
 VERDE_OSCURO = (4, 41, 26)
@@ -55,6 +58,7 @@ def _logo(config):
             img.load()
         return ImageOps.exif_transpose(img).convert("RGBA")
     except Exception:
+        logger.warning("No se pudo leer el logo %r para generar los íconos.", config.logo.name, exc_info=True)
         return None
 
 
@@ -178,8 +182,7 @@ def _tarjeta_compartir(logo, nombre: str, descripcion: str) -> bytes:
     return _png(img.convert("RGB"))
 
 
-def _generar(tipo: str, config) -> tuple[bytes, str]:
-    logo = _logo(config)
+def _generar(tipo: str, config, logo) -> tuple[bytes, str]:
     nombre = config.nombre or "Complejo Deportivo JyA"
     if tipo == "favicon":
         base = _en_cuadrado(logo, nombre, 256, margen=0.02)
@@ -201,8 +204,11 @@ def _responder(tipo: str) -> HttpResponse:
     clave = "identidad:" + hashlib.md5(huella.encode()).hexdigest()
     hecho = cache.get(clave)
     if hecho is None:
-        hecho = _generar(tipo, config)
-        cache.set(clave, hecho, 3600)
+        logo = _logo(config)
+        hecho = _generar(tipo, config, logo)
+        # Si hay logo pero no se pudo leer (red caída, etc.) no se guarda el ícono de respaldo: se reintenta enseguida.
+        if logo is not None or not config.logo:
+            cache.set(clave, hecho, 3600)
     return HttpResponse(hecho[0], content_type=hecho[1])
 
 

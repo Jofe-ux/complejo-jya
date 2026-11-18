@@ -89,7 +89,7 @@ export default function Galeria() {
       {isLoading ? <Loading /> : !data || data.length === 0 ? (
         <Card><Empty>Aún no hay fotos. Sube las primeras (máximo {MAX_MB} MB cada una).</Empty></Card>
       ) : (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {data.map((f, i) => <Tarjeta key={f.id} f={f} i={i} total={data.length} onMover={mover} />)}
         </div>
       )}

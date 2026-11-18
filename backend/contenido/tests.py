@@ -27,6 +27,10 @@ class Base(TestCase):
 
 
 class PaginasTests(Base):
+    def setUp(self):
+        super().setUp()
+        Pagina.objects.filter(clave__gt="").delete()  # estas pruebas parten sin las páginas que vienen de fábrica
+
     def crear(self, **kw):
         datos = {"titulo": "Normas del complejo", "contenido": "## Reglas\n- Llega puntual"}
         datos.update(kw)
@@ -154,3 +158,61 @@ class GaleriaTests(Base):
         self.assertEqual(self.web.get("/api/galeria/").status_code, 401)
         self.assertEqual(self.web.post("/api/galeria/", {"imagen": png()}, format="multipart").status_code, 401)
         self.assertEqual(self.web.post("/api/galeria/ordenar/", {"ids": []}, format="json").status_code, 401)
+
+
+class PaginasDeSistemaTests(Base):
+    def test_vienen_creadas_y_visibles(self):
+        r = self.web.get("/api/public/paginas/")
+        slugs = {p["slug"] for p in r.json()}
+        self.assertTrue({"terminos-y-condiciones", "cancelaciones-y-reprogramaciones", "normas-del-complejo", "politica-de-privacidad"} <= slugs)
+        t = self.web.get("/api/public/paginas/terminos-y-condiciones/").json()
+        self.assertIn("Reservas", t["contenido"])
+
+    def test_no_se_pueden_eliminar_pero_si_ocultar_y_editar(self):
+        p = Pagina.objects.get(clave="terminos")
+        self.assertEqual(self.admin.delete(f"/api/paginas/{p.pk}/").status_code, 400)
+        r = self.admin.patch(f"/api/paginas/{p.pk}/", {"contenido": "Nuevo texto", "visible": False}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.web.get("/api/public/paginas/terminos-y-condiciones/").status_code, 404)
+
+    def test_la_clave_no_se_puede_cambiar(self):
+        p = Pagina.objects.get(clave="terminos")
+        self.admin.patch(f"/api/paginas/{p.pk}/", {"clave": "otra"}, format="json")
+        p.refresh_from_db()
+        self.assertEqual(p.clave, "terminos")
+
+    def test_restaurar_vuelve_al_texto_original(self):
+        p = Pagina.objects.get(clave="cancelaciones")
+        original = p.contenido
+        Pagina.objects.filter(pk=p.pk).update(contenido="roto")
+        r = self.admin.post(f"/api/paginas/{p.pk}/restaurar/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["contenido"], original)
+
+    def test_texto_de_cancelaciones_usa_las_horas_configuradas(self):
+        from core.models import ConfiguracionComplejo
+        from .defaults import contenido_por_defecto
+
+        c = ConfiguracionComplejo.obtener()
+        c.cancelacion_horas_min = 12
+        self.assertIn("12 horas", contenido_por_defecto("cancelaciones", c))
+
+    def test_paginas_propias_si_se_eliminan(self):
+        pid = self.admin.post("/api/paginas/", {"titulo": "Torneo", "contenido": "x"}, format="json").json()["id"]
+        self.assertEqual(self.admin.delete(f"/api/paginas/{pid}/").status_code, 204)
+        self.assertEqual(self.admin.post(f"/api/paginas/{pid}/restaurar/").status_code, 404)
+
+
+class AvisoDelSitioTests(Base):
+    def test_no_hay_aviso_por_defecto(self):
+        self.assertIsNone(self.web.get("/api/public/complejo/").json()["aviso"])
+
+    def test_aviso_activo_se_publica_y_oculto_no(self):
+        self.admin.patch("/api/configuracion/", {"aviso_activo": True, "aviso_tipo": "alerta", "aviso_texto": "Cerrado el lunes"}, format="json")
+        self.assertEqual(self.web.get("/api/public/complejo/").json()["aviso"], {"tipo": "alerta", "texto": "Cerrado el lunes"})
+        self.admin.patch("/api/configuracion/", {"aviso_activo": False}, format="json")
+        self.assertIsNone(self.web.get("/api/public/complejo/").json()["aviso"])
+
+    def test_aviso_sin_texto_no_se_muestra(self):
+        self.admin.patch("/api/configuracion/", {"aviso_activo": True, "aviso_texto": "   "}, format="json")
+        self.assertIsNone(self.web.get("/api/public/complejo/").json()["aviso"])

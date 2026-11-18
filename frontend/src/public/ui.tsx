@@ -72,12 +72,12 @@ export function Reveal({ children, retraso = 0, className = "" }: { children: Re
 export function Seccion({ id, titulo, subtitulo, etiqueta, children, className = "", h1 = false }: { id?: string; titulo?: string; subtitulo?: string; etiqueta?: string; children: ReactNode; className?: string; h1?: boolean }) {
   const Titulo = h1 ? "h1" : "h2";
   return (
-    <section id={id} className={`mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-20 ${className}`}>
+    <section id={id} className={`mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-20 ${className}`}>
       {titulo && (
-        <header className="mb-10 max-w-2xl">
-          {etiqueta && <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-800">{etiqueta}</p>}
-          <Titulo className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{titulo}</Titulo>
-          {subtitulo && <p className="mt-3 text-lg leading-relaxed text-slate-600">{subtitulo}</p>}
+        <header className="mb-5 max-w-2xl sm:mb-10">
+          {etiqueta && <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-emerald-800">{etiqueta}</p>}
+          <Titulo className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{titulo}</Titulo>
+          {subtitulo && <p className="mt-2 text-base leading-relaxed text-slate-600 sm:mt-3 sm:text-lg">{subtitulo}</p>}
         </header>
       )}
       {children}

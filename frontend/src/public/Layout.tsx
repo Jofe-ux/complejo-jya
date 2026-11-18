@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Icon } from "../lib/iconos";
-import { useComplejo, useGaleriaPub, usePaginasPub, waUrl } from "./datos";
+import { useComplejo, useEscuelaPub, useGaleriaPub, usePaginasPub, waUrl } from "./datos";
 import { BotonLink } from "./ui";
 
 const enlaces = [
@@ -29,9 +29,13 @@ export default function PublicLayout() {
   const { data: c } = useComplejo();
   const { data: paginas } = usePaginasPub();
   const { data: fotos } = useGaleriaPub();
+  const { data: escuela } = useEscuelaPub();
+  const hayEscuela = escuela?.activa === true;
   // La galería no va en el menú de arriba: se encuentra en el pie de página y en la portada.
   const menu = [
-    ...enlaces,
+    ...enlaces.slice(0, 2),
+    ...(hayEscuela ? [{ to: "/escuela", etiqueta: "Escuela", fin: false }] : []),
+    ...enlaces.slice(2),
     ...(paginas ?? []).filter((p) => p.en_menu).map((p) => ({ to: `/p/${p.slug}`, etiqueta: p.titulo, fin: false })),
   ];
   const [abierto, setAbierto] = useState(false);
@@ -56,6 +60,12 @@ export default function PublicLayout() {
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2">
         Saltar al contenido
       </a>
+      {c?.aviso && (
+        <div role="status" className={`px-4 py-2 text-center text-[13px] font-semibold sm:text-sm ${
+          c.aviso.tipo === "alerta" ? "bg-amber-400 text-amber-950" : c.aviso.tipo === "exito" ? "bg-emerald-600 text-white" : "bg-sky-700 text-white"}`}>
+          {c.aviso.texto}
+        </div>
+      )}
       <header className={`sticky top-0 z-40 border-b transition-all duration-300 ${scroll ? "border-slate-200/80 bg-white/90 shadow-sm shadow-slate-900/5 backdrop-blur-md" : "border-transparent bg-white/95"}`}>
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Logo nombre={nombre} logo={c?.logo ?? null} />
@@ -112,6 +122,7 @@ export default function PublicLayout() {
             <ul className="space-y-2.5">
               <li><Link className="transition hover:text-white" to="/reservar">Reservar una cancha</Link></li>
               <li><Link className="transition hover:text-white" to="/mi-reserva">Consultar mi reserva</Link></li>
+              {hayEscuela && <li><Link className="transition hover:text-white" to="/escuela">Escuela de fútbol</Link></li>}
               <li><Link className="transition hover:text-white" to="/resenas">Reseñas</Link></li>
               {fotos && fotos.length > 0 && <li><Link className="transition hover:text-white" to="/galeria">Galería</Link></li>}
               {(paginas ?? []).map((p) => <li key={p.slug}><Link className="transition hover:text-white" to={`/p/${p.slug}`}>{p.titulo}</Link></li>)}

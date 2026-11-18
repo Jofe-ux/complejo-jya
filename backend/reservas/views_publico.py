@@ -261,6 +261,7 @@ def complejo_publico(request):
         "adelanto_modo": c.adelanto_modo, "adelanto_valor": str(c.adelanto_valor),
         "retencion_qr_min": c.retencion_qr_min, "retencion_efectivo_min": c.retencion_efectivo_min,
         "cancelacion_horas_min": c.cancelacion_horas_min, "reprogramaciones_max": c.reprogramaciones_max,
+        "aviso": {"tipo": c.aviso_tipo, "texto": c.aviso_texto} if c.aviso_activo and c.aviso_texto.strip() else None,
     })
 
 

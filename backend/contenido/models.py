@@ -10,6 +10,8 @@ class Pagina(models.Model):
     guarda HTML: el sitio lo dibuja con su propio interpretador, así no hay riesgo de inyección.
     """
 
+    # Las páginas «de sistema» (términos, cancelaciones, normas…) vienen ya creadas: se editan, no se borran.
+    clave = models.CharField(max_length=30, blank=True, default="", db_index=True)
     titulo = models.CharField(max_length=120)
     slug = models.SlugField(max_length=80, unique=True, help_text="Parte de la dirección: /p/<slug>")
     contenido = models.TextField(blank=True, max_length=20000)

@@ -178,14 +178,14 @@ export function Modal({
       <div role="dialog" aria-modal="true" aria-label={title}
            className={`max-h-[92vh] w-full animate-sheet-in overflow-y-auto rounded-t-3xl bg-white shadow-2xl shadow-slate-900/30 sm:rounded-3xl
              ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 px-6 py-4 backdrop-blur">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
           <h2 className="text-lg font-bold tracking-tight text-slate-900">{title}</h2>
           <button onClick={onClose} aria-label="Cerrar"
                   className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 active:scale-90">
             <Icon name="x" className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-6">{children}</div>
+        <div className="p-4 sm:p-6">{children}</div>
       </div>
     </div>,
     document.body,

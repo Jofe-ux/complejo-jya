@@ -36,7 +36,7 @@ function Formulario() {
   return (
     <form onSubmit={enviarForm} className="space-y-5" noValidate>
       {error && <Aviso tipo="error">{error}</Aviso>}
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5">
         <Campo etiqueta="Código de tu reserva"><input className={`${campo} font-mono uppercase`} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="JYA-XXXXXX" required /></Campo>
         <Campo etiqueta="Tu celular"><input className={campo} value={telefono} onChange={(e) => setTelefono(e.target.value)} inputMode="tel" required /></Campo>
       </div>

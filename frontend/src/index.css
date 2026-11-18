@@ -43,15 +43,25 @@ body {
 button:not(:disabled), [role="button"], select, summary { cursor: pointer; }
 button { -webkit-tap-highlight-color: transparent; }
 
+/* Formularios: nada se sale de su contenedor (campos de fecha/hora en iPhone, celdas de grilla largas, etc.). */
+@layer base {
+  .grid > *, .flex > * { min-width: 0; }
+}
+input, select, textarea { max-width: 100%; min-width: 0; }
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] {
+  -webkit-appearance: none; appearance: none; min-height: 2.6rem; display: block;
+}
+input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: left; }
+
 /* Selector de archivos con el estilo de la marca */
-input[type="file"] { max-width: 100%; min-width: 0; font-size: 0.875rem; color: #64748b; }
+input[type="file"] { display: block; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.8rem; color: #64748b; }
 input[type="file"]::file-selector-button {
-  margin-right: 0.75rem;
+  margin-right: 0.5rem;
   border: 0;
   border-radius: 0.75rem;
   background: var(--color-emerald-50);
   color: var(--color-emerald-800);
-  padding: 0.55rem 1rem;
+  padding: 0.5rem 0.85rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s;
