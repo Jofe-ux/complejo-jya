@@ -1,7 +1,12 @@
 import json
 import logging
 
+import os
+from datetime import timedelta
+
 from django.core import signing
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import api_view, throttle_classes
@@ -13,6 +18,7 @@ from escuela.models import ConfiguracionEscuela
 
 from . import herramientas as h
 from . import proveedores
+from .models import Conversacion, MensajeIA
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +57,7 @@ class MensajeSerializer(serializers.Serializer):
 
 
 class ChatSerializer(serializers.Serializer):
+    conversacion = serializers.IntegerField(required=False, allow_null=True, default=None)
     proveedor = serializers.ChoiceField(choices=["auto", "gemini", "groq"], required=False, default="auto")
     mensajes = MensajeSerializer(many=True, allow_empty=False, max_length=60)
 
@@ -70,6 +77,9 @@ def chat(request):
     preferido = None if ser.validated_data["proveedor"] == "auto" else ser.validated_data["proveedor"]
     if historial[-1]["role"] != "user":
         return Response({"detail": "El último mensaje debe ser tuyo."}, status=400)
+    conv = None
+    if ser.validated_data["conversacion"]:
+        conv = get_object_or_404(Conversacion, pk=ser.validated_data["conversacion"], usuario=request.user)
     while historial and historial[0]["role"] != "user":
         historial = historial[1:]
 
@@ -114,12 +124,47 @@ def chat(request):
 
     if not texto and propuestas:
         texto = "Esto es lo que haré si confirmas:"
-    return Response({"respuesta": texto or "No tengo una respuesta para eso.", "proveedor": proveedores.PROVEEDORES[proveedor_usado]["nombre"],
-                     "propuestas": propuestas})
+    texto = texto or "No tengo una respuesta para eso."
+
+    # Se guarda el intercambio completo (pregunta + respuesta) solo cuando salió bien.
+    if conv is None:
+        conv = Conversacion.objects.create(usuario=request.user, titulo=_titulo(historial[-1]["content"]))
+    MensajeIA.objects.create(conversacion=conv, rol="user", contenido=historial[-1]["content"])
+    respuesta = MensajeIA.objects.create(
+        conversacion=conv, rol="assistant", contenido=texto,
+        propuestas=[{**p, "estado": "pendiente"} for p in propuestas],
+    )
+    conv.save(update_fields=["actualizada"])
+    return Response({"respuesta": texto, "proveedor": proveedores.PROVEEDORES[proveedor_usado]["nombre"],
+                     "propuestas": propuestas, "mensaje": respuesta.pk, "conversacion": {"id": conv.pk, "titulo": conv.titulo}})
+
+
+def _titulo(texto: str) -> str:
+    t = " ".join(texto.split())
+    return (t[:57].rstrip() + "…") if len(t) > 58 else (t or "Conversación")
+
+
+def _purgar():
+    """Borra los chats sin actividad en ASISTENTE_RETENCION_DIAS días (90 por defecto; 0 = no borrar nunca)."""
+    try:
+        dias = int(os.environ.get("ASISTENTE_RETENCION_DIAS", "90"))
+    except ValueError:
+        dias = 90
+    if dias > 0:
+        Conversacion.objects.filter(actualizada__lt=timezone.now() - timedelta(days=dias)).delete()
+
+
+def _mensaje_propio(request, mensaje_id, indice):
+    m = get_object_or_404(MensajeIA, pk=mensaje_id, conversacion__usuario=request.user, rol="assistant")
+    if not isinstance(indice, int) or not 0 <= indice < len(m.propuestas):
+        return m, None
+    return m, indice
 
 
 class ConfirmarSerializer(serializers.Serializer):
     token = serializers.CharField()
+    mensaje = serializers.IntegerField(required=False)
+    indice = serializers.IntegerField(required=False, min_value=0)
 
 
 @api_view(["POST"])
@@ -142,4 +187,66 @@ def confirmar(request):
         return Response({"detail": f"No se pudo aplicar: {texto}"}, status=400)
     except ValueError as e:
         return Response({"detail": str(e)}, status=400)
+    if "mensaje" in ser.validated_data:  # deja constancia en el chat guardado
+        m, i = _mensaje_propio(request, ser.validated_data["mensaje"], ser.validated_data.get("indice"))
+        if i is not None:
+            m.propuestas[i].update(estado="aplicada", resultado=resultado)
+            m.save(update_fields=["propuestas"])
     return Response({"resultado": resultado})
+
+
+class DescartarSerializer(serializers.Serializer):
+    mensaje = serializers.IntegerField()
+    indice = serializers.IntegerField(min_value=0)
+
+
+@api_view(["POST"])
+def descartar(request):
+    ser = DescartarSerializer(data=request.data)
+    ser.is_valid(raise_exception=True)
+    m, i = _mensaje_propio(request, ser.validated_data["mensaje"], ser.validated_data["indice"])
+    if i is not None and m.propuestas[i].get("estado") == "pendiente":
+        m.propuestas[i]["estado"] = "descartada"
+        m.save(update_fields=["propuestas"])
+    return Response({"ok": True})
+
+
+# ── Historial de conversaciones ──────────────────────────────────────────────
+def _resumen(c: Conversacion) -> dict:
+    return {"id": c.pk, "titulo": c.titulo, "actualizada": c.actualizada, "creada": c.creada}
+
+
+class RenombrarSerializer(serializers.Serializer):
+    titulo = serializers.CharField(max_length=80, trim_whitespace=True)
+
+
+@api_view(["GET", "DELETE"])
+def conversaciones(request):
+    """GET: tus chats (más reciente primero; ?q= busca en títulos y mensajes). DELETE: borra todos los tuyos."""
+    if request.method == "DELETE":
+        n, _ = Conversacion.objects.filter(usuario=request.user).delete()
+        return Response(status=204)
+    _purgar()
+    qs = Conversacion.objects.filter(usuario=request.user)
+    q = (request.query_params.get("q") or "").strip()
+    if q:
+        qs = qs.filter(Q(titulo__icontains=q) | Q(mensajes__contenido__icontains=q)).distinct()
+    return Response([_resumen(c) for c in qs[:200]])
+
+
+@api_view(["GET", "PATCH", "DELETE"])
+def conversacion(request, pk):
+    c = get_object_or_404(Conversacion, pk=pk, usuario=request.user)
+    if request.method == "DELETE":
+        c.delete()
+        return Response(status=204)
+    if request.method == "PATCH":
+        ser = RenombrarSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        c.titulo = ser.validated_data["titulo"]
+        c.save(update_fields=["titulo"])
+        return Response(_resumen(c))
+    return Response({**_resumen(c), "mensajes": [
+        {"id": m.pk, "role": m.rol, "content": m.contenido, "propuestas": m.propuestas, "creado": m.creado}
+        for m in c.mensajes.all()
+    ]})

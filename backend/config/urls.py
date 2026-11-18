@@ -15,7 +15,10 @@ from pagos.views import MetodoPagoViewSet
 from promociones.views import PromocionViewSet
 from resenas.views import ResenaViewSet
 from contenido.views import FotoViewSet, PaginaViewSet, galeria_publica, pagina_publica, paginas_publicas
-from asistente.views import chat as asistente_chat, confirmar as asistente_confirmar, estado as asistente_estado
+from asistente.views import (
+    chat as asistente_chat, confirmar as asistente_confirmar, conversacion as asistente_conversacion,
+    conversaciones as asistente_conversaciones, descartar as asistente_descartar, estado as asistente_estado,
+)
 from escuela.views import (
     AlumnoViewSet, CategoriaViewSet, ConfiguracionEscuelaView, PagoViewSet, TarifaViewSet as TarifaEscuelaViewSet, escuela_publica,
     resumen as resumen_escuela,
@@ -69,6 +72,9 @@ urlpatterns = [
     path("api/asistente/estado/", asistente_estado, name="asistente-estado"),
     path("api/asistente/chat/", asistente_chat, name="asistente-chat"),
     path("api/asistente/confirmar/", asistente_confirmar, name="asistente-confirmar"),
+    path("api/asistente/descartar/", asistente_descartar, name="asistente-descartar"),
+    path("api/asistente/conversaciones/", asistente_conversaciones, name="asistente-conversaciones"),
+    path("api/asistente/conversaciones/<int:pk>/", asistente_conversacion, name="asistente-conversacion"),
     path("api/escuela/configuracion/", ConfiguracionEscuelaView.as_view(), name="escuela-configuracion"),
     path("api/escuela/resumen/", resumen_escuela, name="escuela-resumen"),
     path("api/public/escuela/", escuela_publica, name="publico-escuela"),

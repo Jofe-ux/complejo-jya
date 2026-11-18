@@ -226,3 +226,110 @@ class ModeloAutomaticoTests(TestCase):
     def test_si_no_se_puede_listar_usa_el_respaldo(self):
         with mock.patch.dict("os.environ", {"GROQ_API_KEY": "k", "GROQ_MODEL": ""}), mock.patch.object(proveedores, "_listar_modelos", side_effect=OSError):
             self.assertEqual(proveedores.modelo_para("groq"), proveedores.PROVEEDORES["groq"]["modelo_respaldo"])
+
+
+class HistorialTests(Base):
+    def otro(self):
+        c = APIClient()
+        c.force_authenticate(get_user_model().objects.create_user("contador", password="x", is_staff=True))
+        return c
+
+    def test_el_chat_se_guarda_y_se_puede_continuar(self):
+        r, _ = self.chat(respuesta("Hola"), texto="¿Cómo va el día de hoy en las canchas?")
+        cid = r.json()["conversacion"]["id"]
+        self.assertTrue(r.json()["conversacion"]["titulo"].startswith("¿Cómo va el día"))
+        with mock.patch.object(proveedores, "_llamar", side_effect=[respuesta("Segunda")]):
+            self.c.post("/api/asistente/chat/", {"conversacion": cid, "mensajes": [
+                {"role": "user", "content": "uno"}, {"role": "assistant", "content": "Hola"}, {"role": "user", "content": "dos"}]}, format="json")
+        d = self.c.get(f"/api/asistente/conversaciones/{cid}/").json()
+        self.assertEqual([(m["role"], m["content"]) for m in d["mensajes"]],
+                         [("user", "¿Cómo va el día de hoy en las canchas?"), ("assistant", "Hola"), ("user", "dos"), ("assistant", "Segunda")])
+        self.assertEqual(len(self.c.get("/api/asistente/conversaciones/").json()), 1)
+
+    def test_si_la_ia_falla_no_se_guarda_nada(self):
+        with mock.patch.object(proveedores, "_llamar", side_effect=proveedores.ErrorProveedor("x")):
+            self.c.post("/api/asistente/chat/", {"mensajes": [{"role": "user", "content": "hola"}]}, format="json")
+        self.assertEqual(self.c.get("/api/asistente/conversaciones/").json(), [])
+
+    def test_cada_usuario_ve_solo_sus_chats(self):
+        r, _ = self.chat(respuesta("Hola"))
+        cid = r.json()["conversacion"]["id"]
+        o = self.otro()
+        self.assertEqual(o.get("/api/asistente/conversaciones/").json(), [])
+        self.assertEqual(o.get(f"/api/asistente/conversaciones/{cid}/").status_code, 404)
+        self.assertEqual(o.delete(f"/api/asistente/conversaciones/{cid}/").status_code, 404)
+        self.assertEqual(o.patch(f"/api/asistente/conversaciones/{cid}/", {"titulo": "x"}, format="json").status_code, 404)
+        with mock.patch.object(proveedores, "_llamar") as m:
+            res = o.post("/api/asistente/chat/", {"conversacion": cid, "mensajes": [{"role": "user", "content": "x"}]}, format="json")
+        self.assertEqual(res.status_code, 404)
+        self.assertFalse(m.called)
+
+    def test_renombrar_y_eliminar(self):
+        cid = self.chat(respuesta("Hola"))[0].json()["conversacion"]["id"]
+        r = self.c.patch(f"/api/asistente/conversaciones/{cid}/", {"titulo": "Rutina Sub-10"}, format="json")
+        self.assertEqual(r.json()["titulo"], "Rutina Sub-10")
+        self.assertEqual(self.c.patch(f"/api/asistente/conversaciones/{cid}/", {"titulo": "  "}, format="json").status_code, 400)
+        self.assertEqual(self.c.delete(f"/api/asistente/conversaciones/{cid}/").status_code, 204)
+        self.assertEqual(self.c.get(f"/api/asistente/conversaciones/{cid}/").status_code, 404)
+
+    def test_borrar_todos_solo_borra_los_propios(self):
+        self.chat(respuesta("Hola"))
+        o = self.otro()
+        with mock.patch.object(proveedores, "_llamar", side_effect=[respuesta("Hola")]):
+            o.post("/api/asistente/chat/", {"mensajes": [{"role": "user", "content": "x"}]}, format="json")
+        self.assertEqual(self.c.delete("/api/asistente/conversaciones/").status_code, 204)
+        self.assertEqual(self.c.get("/api/asistente/conversaciones/").json(), [])
+        self.assertEqual(len(o.get("/api/asistente/conversaciones/").json()), 1)
+
+    def test_buscar_en_titulos_y_mensajes(self):
+        self.chat(respuesta("Aquí va la rutina de calentamiento"), texto="Dame algo para el entrenador")
+        self.chat(respuesta("Hay 3 reservas"), texto="Reservas de hoy")
+        self.assertEqual(len(self.c.get("/api/asistente/conversaciones/?q=calentamiento").json()), 1)
+        self.assertEqual(len(self.c.get("/api/asistente/conversaciones/?q=reservas").json()), 1)
+        self.assertEqual(len(self.c.get("/api/asistente/conversaciones/?q=zzz").json()), 0)
+
+    def test_los_chats_viejos_se_borran_solos(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import Conversacion
+
+        cid = self.chat(respuesta("Hola"))[0].json()["conversacion"]["id"]
+        Conversacion.objects.filter(pk=cid).update(actualizada=timezone.now() - timedelta(days=100))
+        self.assertEqual(self.c.get("/api/asistente/conversaciones/").json(), [])
+        self.assertFalse(Conversacion.objects.filter(pk=cid).exists())
+
+    def test_la_retencion_se_puede_desactivar(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import Conversacion
+
+        cid = self.chat(respuesta("Hola"))[0].json()["conversacion"]["id"]
+        Conversacion.objects.filter(pk=cid).update(actualizada=timezone.now() - timedelta(days=500))
+        with mock.patch.dict("os.environ", {"ASISTENTE_RETENCION_DIAS": "0"}):
+            self.assertEqual(len(self.c.get("/api/asistente/conversaciones/").json()), 1)
+
+    def test_el_estado_de_las_propuestas_queda_guardado(self):
+        from escuela.models import Categoria, Alumno, Tarifa
+
+        sub = Categoria.objects.create(nombre="Sub-10", edad_min=8, edad_max=10)
+        a = Alumno.objects.create(nombres="Luis", fecha_nacimiento="2016-01-01", categoria=sub, tutor_nombre="Ana", tutor_telefono="71234567")
+        Tarifa.objects.create(modalidad="mensual", monto=100)
+        r, _ = self.chat(respuesta(llamadas=[("registrar_pago_escuela", {"alumno_id": a.pk, "modalidad": "mensual"})]), respuesta("ok"))
+        j = r.json()
+        self.c.post("/api/asistente/confirmar/", {"token": j["propuestas"][0]["token"], "mensaje": j["mensaje"], "indice": 0}, format="json")
+        d = self.c.get(f"/api/asistente/conversaciones/{j['conversacion']['id']}/").json()
+        p = d["mensajes"][-1]["propuestas"][0]
+        self.assertEqual(p["estado"], "aplicada")
+        self.assertIn("Pago registrado", p["resultado"])
+
+    def test_descartar_propuesta(self):
+        from escuela.models import Categoria
+
+        sub = Categoria.objects.create(nombre="S", edad_min=1, edad_max=2)
+        r, _ = self.chat(respuesta(llamadas=[("cambiar_categoria_alumno", {"alumno_id": 1, "categoria_id": sub.pk})]), respuesta("ok"))
+        j = r.json()
+        self.assertEqual(self.c.post("/api/asistente/descartar/", {"mensaje": j["mensaje"], "indice": 0}, format="json").status_code, 200)
+        d = self.c.get(f"/api/asistente/conversaciones/{j['conversacion']['id']}/").json()
+        self.assertEqual(d["mensajes"][-1]["propuestas"][0]["estado"], "descartada")
+        # otro usuario no puede tocarla
+        self.assertEqual(self.otro().post("/api/asistente/descartar/", {"mensaje": j["mensaje"], "indice": 0}, format="json").status_code, 404)
