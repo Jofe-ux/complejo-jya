@@ -113,6 +113,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
+        <span className="mb-2 block h-1 w-10 rounded-full bg-gradient-to-r from-emerald-500 to-lime-300" aria-hidden="true" />
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[1.7rem]">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
       </div>
@@ -123,7 +124,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-900/[0.04] ${className}`}>
+    <div className={`rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-900/[0.04] transition-shadow duration-300 hover:shadow-md hover:shadow-slate-900/[0.06] ${className}`}>
       {children}
     </div>
   );

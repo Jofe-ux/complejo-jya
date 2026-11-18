@@ -62,7 +62,7 @@ class PaginasTests(Base):
         self.crear(titulo="Visible", en_menu=True)
         self.crear(titulo="Borrador", visible=False)
         lista = self.web.get("/api/public/paginas/").json()
-        self.assertEqual(lista, [{"titulo": "Visible", "slug": "visible", "en_menu": True}])
+        self.assertEqual(lista, [{"titulo": "Visible", "slug": "visible", "en_menu": True, "clave": ""}])
         self.assertEqual(self.web.get("/api/public/paginas/borrador/").status_code, 404)
         self.assertEqual(self.web.get("/api/public/paginas/no-existe/").status_code, 404)
 

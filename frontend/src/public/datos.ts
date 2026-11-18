@@ -66,7 +66,7 @@ export const useComplejo = () => useQuery(q<Complejo>(["pub", "complejo"], "/api
 export const useCanchasPub = () => useQuery(q<CanchaPub[]>(["pub", "canchas"], "/api/public/canchas/"));
 export const usePromosPub = () => useQuery(q<PromoPub[]>(["pub", "promos"], "/api/public/promociones/"));
 export const useResenasPub = () => useQuery(q<ResenasData>(["pub", "resenas"], "/api/public/resenas/"));
-export type PaginaMenu = { titulo: string; slug: string; en_menu: boolean };
+export type PaginaMenu = { titulo: string; slug: string; en_menu: boolean; clave: string };
 export type FotoPub = { id: number; imagen: string; pie: string };
 export const usePaginasPub = () => useQuery(q<PaginaMenu[]>(["pub", "paginas"], "/api/public/paginas/"));
 export const useGaleriaPub = () => useQuery(q<FotoPub[]>(["pub", "galeria"], "/api/public/galeria/"));

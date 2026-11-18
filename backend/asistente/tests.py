@@ -183,3 +183,46 @@ class ChatTests(Base):
         self.c.post("/api/asistente/confirmar/", {"token": r.json()["propuestas"][0]["token"]}, format="json")
         publico = APIClient().get("/api/public/complejo/").json()
         self.assertEqual(publico["aviso"], {"tipo": "alerta", "texto": "Feriado: abrimos a las 10"})
+
+
+class ModeloAutomaticoTests(TestCase):
+    def setUp(self):
+        proveedores._modelo_detectado.clear()
+        self.addCleanup(proveedores._modelo_detectado.clear)
+
+    def test_gemini_elige_el_flash_estable_mas_nuevo(self):
+        ids = ["models/gemini-2.5-flash", "models/gemini-3.8-flash", "models/gemini-3.8-flash-lite",
+               "models/gemini-4.0-pro-preview", "models/gemini-3.8-flash-image", "models/text-embedding-004"]
+        self.assertEqual(proveedores.elegir_modelo("gemini", ids), "gemini-3.8-flash")
+
+    def test_groq_ignora_modelos_de_audio_y_prefiere_los_potentes(self):
+        self.assertEqual(proveedores.elegir_modelo("groq", ["whisper-large-v3", "llama-3.1-8b-instant", "openai/gpt-oss-120b"]), "openai/gpt-oss-120b")
+        self.assertEqual(proveedores.elegir_modelo("groq", ["whisper-large-v3", "llama-3.1-8b-instant", "meta-llama/llama-guard-4"]), "llama-3.1-8b-instant")
+
+    def test_si_el_modelo_fue_retirado_busca_otro_y_reintenta(self):
+        import io
+        import urllib.error
+
+        usados = []
+
+        def enviar(clave, modelo, mensajes, herramientas):
+            usados.append(modelo)
+            if modelo == "viejo":
+                raise urllib.error.HTTPError("u", 404, "no", {}, io.BytesIO(b'{"error":{"message":"no existe"}}'))
+            return {"choices": [{"message": {"role": "assistant", "content": "hola"}}]}
+
+        proveedores._modelo_detectado["groq"] = ("viejo", 9e12)
+        with mock.patch.dict("os.environ", {"GROQ_API_KEY": "k", "GROQ_MODEL": ""}), \
+                mock.patch.object(proveedores, "_enviar", side_effect=enviar), \
+                mock.patch.object(proveedores, "_listar_modelos", return_value=["openai/gpt-oss-120b"]):
+            msg = proveedores._llamar("groq", [{"role": "user", "content": "x"}], None)
+        self.assertEqual(usados, ["viejo", "openai/gpt-oss-120b"])
+        self.assertEqual(msg["content"], "hola")
+
+    def test_un_modelo_forzado_por_variable_no_se_cambia(self):
+        with mock.patch.dict("os.environ", {"GEMINI_MODEL": "mi-modelo"}):
+            self.assertEqual(proveedores.modelo_para("gemini"), "mi-modelo")
+
+    def test_si_no_se_puede_listar_usa_el_respaldo(self):
+        with mock.patch.dict("os.environ", {"GROQ_API_KEY": "k", "GROQ_MODEL": ""}), mock.patch.object(proveedores, "_listar_modelos", side_effect=OSError):
+            self.assertEqual(proveedores.modelo_para("groq"), proveedores.PROVEEDORES["groq"]["modelo_respaldo"])

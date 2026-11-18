@@ -53,6 +53,20 @@ input[type="date"], input[type="time"], input[type="datetime-local"], input[type
 }
 input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: left; }
 
+/* Panel: las listas aparecen en cascada y las filas reaccionan al pasar el cursor. */
+@keyframes entra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+main ul.divide-y > li, main .lista-anim > * { animation: entra 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+main ul.divide-y > li:nth-child(2), main .lista-anim > *:nth-child(2) { animation-delay: 40ms; }
+main ul.divide-y > li:nth-child(3), main .lista-anim > *:nth-child(3) { animation-delay: 80ms; }
+main ul.divide-y > li:nth-child(4), main .lista-anim > *:nth-child(4) { animation-delay: 120ms; }
+main ul.divide-y > li:nth-child(5), main .lista-anim > *:nth-child(5) { animation-delay: 160ms; }
+main ul.divide-y > li:nth-child(n+6), main .lista-anim > *:nth-child(n+6) { animation-delay: 200ms; }
+main ul.divide-y > li { transition: background-color 0.2s; }
+main ul.divide-y > li:hover { background-color: rgb(236 253 244 / 0.45); }
+main tbody tr { transition: background-color 0.2s; }
+main tbody tr:hover { background-color: rgb(236 253 244 / 0.5); }
+main select, main input[type="checkbox"], main input[type="month"], main input[type="date"] { transition: border-color 0.2s, box-shadow 0.2s; }
+
 /* Selector de archivos con el estilo de la marca */
 input[type="file"] { display: block; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.8rem; color: #64748b; }
 input[type="file"]::file-selector-button {

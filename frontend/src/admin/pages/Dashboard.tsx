@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { bs, capitalizar, fechaHora, fechaLarga, hora } from "../../lib/fecha";
 import { Icon, type IconName } from "../../lib/iconos";
+import { useContar } from "../../lib/contar";
 import type { Reserva, Resumen } from "../../lib/types";
 import { useAuth } from "../auth";
 import { useCanchas } from "../hooks";
@@ -21,12 +22,13 @@ const tonos = {
 function Stat({ label, value, to, tone, icon, urgente = false }: {
   label: string; value: string | number; to?: string; tone: keyof typeof tonos; icon: IconName; urgente?: boolean;
 }) {
+  const animado = useContar(typeof value === "number" ? value : 0);
   const inner = (
     <Card className={`group relative h-full overflow-hidden p-5 transition-all duration-300 ${to ? "hover:-translate-y-1 hover:shadow-lg hover:shadow-slate-900/10" : ""} ${urgente ? "ring-2 ring-sky-400/50" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[13px] font-semibold text-slate-500">{label}</p>
-          <p className="mt-2 text-3xl font-extrabold tracking-tight tabular-nums text-slate-900">{value}</p>
+          <p className="mt-2 text-3xl font-extrabold tracking-tight tabular-nums text-slate-900">{typeof value === "number" ? animado : value}</p>
         </div>
         <span className={`grid h-11 w-11 place-items-center rounded-2xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 ${tonos[tone]}`}>
           <Icon name={icon} className="h-5 w-5" />
@@ -91,6 +93,20 @@ export default function Dashboard() {
         {data.devoluciones_pendientes > 0 && (
           <Stat label="Devoluciones pendientes" value={data.devoluciones_pendientes} to="/admin/verificar" tone="amber" icon="wallet" />
         )}
+      </div>
+
+      <div className="lista-anim mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {([
+          ["/admin/calendario", "Calendario", "calendar", "from-emerald-500 to-emerald-700"],
+          ["/admin/escuela", "Escuela de fútbol", "balon", "from-lime-400 to-emerald-600"],
+          ["/admin/asistente", "Asistente IA", "chat", "from-violet-500 to-indigo-600"],
+          ["/admin/caja", "Caja", "wallet", "from-sky-500 to-blue-600"],
+        ] as [string, string, IconName, string][]).map(([to, t, ic, g]) => (
+          <Link key={to} to={to} className="group flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-slate-900/10 active:scale-[0.98]">
+            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-md transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110 ${g}`}><Icon name={ic} className="h-5 w-5" /></span>
+            <span className="min-w-0 text-sm font-bold leading-tight text-slate-800">{t}</span>
+          </Link>
+        ))}
       </div>
 
       <div className="mb-3 mt-9 flex items-center justify-between">

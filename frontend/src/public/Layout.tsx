@@ -32,6 +32,8 @@ export default function PublicLayout() {
   const { data: fotos } = useGaleriaPub();
   const { data: escuela } = useEscuelaPub();
   const hayEscuela = escuela?.activa === true;
+  // Términos, cancelaciones, normas y privacidad van en su propia columna del pie de página.
+  const reglas = (paginas ?? []).filter((p) => p.clave);
   // La galería no va en el menú de arriba: se encuentra en el pie de página y en la portada.
   const menu = [
     ...enlaces.slice(0, 2),
@@ -104,12 +106,12 @@ export default function PublicLayout() {
 
       <footer className="relative overflow-hidden bg-slate-950 text-slate-300">
         <div className="pointer-events-none absolute -left-20 -top-20 h-72 w-72 rounded-full bg-emerald-500/15 blur-3xl" aria-hidden="true" />
-        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-3">
-          <div>
+        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 grid-cols-2 md:grid-cols-4">
+          <div className="col-span-2 md:col-span-1">
             <p className="text-xl font-extrabold tracking-tight text-white">{nombre}</p>
             {c?.descripcion && <p className="mt-3 text-sm leading-relaxed text-slate-400">{c.descripcion}</p>}
           </div>
-          <div className="text-sm">
+          <div className="col-span-2 text-sm md:col-span-1">
             <p className="mb-3 font-bold uppercase tracking-wider text-emerald-400">Contacto</p>
             <ul className="space-y-2.5">
               {c?.whatsapp && <li><a className="flex items-center gap-2 transition hover:text-white" href={waUrl(c.whatsapp, "Hola, quisiera información.")} target="_blank" rel="noreferrer"><Icon name="telefono" className="h-4 w-4 text-emerald-400" /> WhatsApp: +{c.whatsapp}</a></li>}
@@ -126,9 +128,17 @@ export default function PublicLayout() {
               {hayEscuela && <li><Link className="transition hover:text-white" to="/escuela">Escuela de fútbol</Link></li>}
               <li><Link className="transition hover:text-white" to="/resenas">Reseñas</Link></li>
               {fotos && fotos.length > 0 && <li><Link className="transition hover:text-white" to="/galeria">Galería</Link></li>}
-              {(paginas ?? []).map((p) => <li key={p.slug}><Link className="transition hover:text-white" to={`/p/${p.slug}`}>{p.titulo}</Link></li>)}
+              {(paginas ?? []).filter((p) => !p.clave).map((p) => <li key={p.slug}><Link className="transition hover:text-white" to={`/p/${p.slug}`}>{p.titulo}</Link></li>)}
             </ul>
           </div>
+          {reglas.length > 0 && (
+            <div className="text-sm">
+              <p className="mb-3 font-bold uppercase tracking-wider text-emerald-400">Reglas y políticas</p>
+              <ul className="space-y-2.5">
+                {reglas.map((p) => <li key={p.slug}><Link className="transition hover:text-white" to={`/p/${p.slug}`}>{p.titulo}</Link></li>)}
+              </ul>
+            </div>
+          )}
         </div>
         <div className="relative border-t border-white/10 px-4 py-5 text-center text-xs text-slate-500">
           © {new Date().getFullYear()} {nombre} ·{" "}

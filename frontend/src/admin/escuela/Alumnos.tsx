@@ -4,9 +4,8 @@ import { api, errorMessage } from "../../lib/api";
 import { fechaDia, hoy } from "../../lib/fecha";
 import { Icon } from "../../lib/iconos";
 import { Button, Card, Empty, ErrorBox, Field, inputCls, Loading, Modal } from "../ui";
-import {
-  Alumno, Categoria, ESTADO_PAGO, METODOS, MODALIDADES, Metodo, Modalidad, Pago, Tarifa, waLink,
-} from "./tipos";
+import { Alumno, Categoria, METODOS, MODALIDADES, Metodo, Modalidad, Pago, Tarifa } from "./tipos";
+import { colorCategoria, FichaAlumno, TarjetaAlumno } from "./Tarjeta";
 
 export const useCategorias = () => useQuery({ queryKey: ["escuela", "categorias"], queryFn: () => api<Categoria[]>("/api/escuela/categorias/") });
 export const useTarifas = () => useQuery({ queryKey: ["escuela", "tarifas"], queryFn: () => api<Tarifa[]>("/api/escuela/tarifas/") });
@@ -140,34 +139,6 @@ export function FormPago({ alumno, onClose }: { alumno: Alumno; onClose: () => v
   );
 }
 
-function Fila({ a, onEditar, onCobrar }: { a: Alumno; onEditar: () => void; onCobrar: () => void }) {
-  const est = ESTADO_PAGO[a.estado_pago];
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-3 sm:px-4">
-      <div className="min-w-0 flex-1 basis-48">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold leading-tight">
-          <span className="truncate">{a.nombre_completo}</span>
-          <span className="text-xs font-normal text-slate-500">{a.edad} años</span>
-          {!a.activo && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700">Inactivo</span>}
-        </p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-slate-500">
-          <span className="truncate">{a.tutor_nombre}</span>
-          <a href={waLink(a.tutor_telefono, `Hola, le escribimos de la escuela de fútbol sobre ${a.nombres}.`)} target="_blank" rel="noreferrer"
-             className="inline-flex items-center gap-1 text-emerald-700 hover:underline"><Icon name="telefono" className="h-3.5 w-3.5" />+{a.tutor_telefono}</a>
-        </p>
-      </div>
-      <div className="flex items-center gap-2">
-        <div className="text-right">
-          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${est.cls}`}>{est.texto}</span>
-          {a.pagado_hasta && <p className="mt-0.5 text-[11px] text-slate-400">hasta {fechaDia(a.pagado_hasta)}</p>}
-        </div>
-        <Button onClick={onCobrar} className="!px-3 !py-2">Cobrar</Button>
-        <Button variant="secondary" onClick={onEditar} className="!px-3 !py-2" aria-label={`Editar a ${a.nombre_completo}`}><Icon name="lapiz" className="h-4 w-4" /></Button>
-      </div>
-    </li>
-  );
-}
-
 export default function Alumnos() {
   const { data: categorias = [] } = useCategorias();
   const [q, setQ] = useState("");
@@ -176,6 +147,7 @@ export default function Alumnos() {
   const [inactivos, setInactivos] = useState(false);
   const [edit, setEdit] = useState<Alumno | "nuevo" | null>(null);
   const [cobrar, setCobrar] = useState<Alumno | null>(null);
+  const [ficha, setFicha] = useState<Alumno | null>(null);
   const [cerradas, setCerradas] = useState<Set<string>>(new Set());
 
   const { data, isLoading } = useQuery({
@@ -228,20 +200,24 @@ export default function Alumnos() {
             <button type="button" onClick={() => alternar(g.clave)} aria-expanded={!cerrada}
                     className="flex w-full items-center justify-between gap-3 bg-slate-50/70 px-3 py-3 text-left transition hover:bg-slate-100 sm:px-4">
               <span className="min-w-0">
-                <span className="block font-bold text-slate-900">{g.titulo} <span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">{g.alumnos.length}</span></span>
+                <span className="flex items-center gap-2 font-bold text-slate-900"><span className={`h-3 w-3 rounded-full bg-gradient-to-br ${g.clave === "sin" ? "from-slate-400 to-slate-600" : colorCategoria(Number(g.clave)).banda}`} />{g.titulo} <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-xs font-bold text-slate-700">{g.alumnos.length}</span></span>
                 <span className="block truncate text-xs text-slate-500">{g.detalle}</span>
               </span>
               <Icon name="derecha" className={`h-5 w-5 text-slate-400 transition-transform ${cerrada ? "" : "rotate-90"}`} />
             </button>
             {!cerrada && (g.alumnos.length === 0
               ? <p className="px-4 py-4 text-sm text-slate-400">Aún no hay alumnos en esta categoría.</p>
-              : <ul className="divide-y divide-slate-100">{g.alumnos.map((a) => <Fila key={a.id} a={a} onEditar={() => setEdit(a)} onCobrar={() => setCobrar(a)} />)}</ul>)}
+              : <div className="lista-anim grid gap-3 p-3 sm:grid-cols-2 sm:gap-4 sm:p-4 xl:grid-cols-3">{g.alumnos.map((a) => <TarjetaAlumno key={a.id} a={a} onAbrir={() => setFicha(a)} onCobrar={() => setCobrar(a)} />)}</div>)}
           </Card>
         );
       })}
 
       {edit && <FormAlumno key={edit === "nuevo" ? "n" : edit.id} alumno={edit === "nuevo" ? null : edit} categorias={categorias} onClose={() => setEdit(null)} />}
       {cobrar && <FormPago key={cobrar.id} alumno={cobrar} onClose={() => setCobrar(null)} />}
+      {ficha && !edit && !cobrar && (
+        <FichaAlumno key={ficha.id} a={ficha} onClose={() => setFicha(null)}
+                     onEditar={() => { setEdit(ficha); setFicha(null); }} onCobrar={() => { setCobrar(ficha); setFicha(null); }} />
+      )}
     </div>
   );
 }

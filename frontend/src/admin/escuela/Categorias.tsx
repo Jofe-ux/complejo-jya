@@ -6,6 +6,7 @@ import { Icon } from "../../lib/iconos";
 import { Button, Card, Empty, ErrorBox, Field, inputCls, Loading, Modal } from "../ui";
 import { useCategorias } from "./Alumnos";
 import { CATEGORIAS_SUGERIDAS, Categoria } from "./tipos";
+import { colorCategoria } from "./Tarjeta";
 
 function Form({ cat, onClose }: { cat: Categoria | null; onClose: () => void }) {
   const qc = useQueryClient();
@@ -75,12 +76,16 @@ export default function Categorias() {
       ) : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           {data.map((c) => (
-            <Card key={c.id} className={`flex flex-col p-3 sm:p-4 ${c.activa ? "" : "opacity-60"}`}>
-              <div className="flex items-start justify-between gap-2">
-                <p className="text-lg font-extrabold leading-tight sm:text-xl">{c.nombre}</p>
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800" title="Alumnos activos">{c.alumnos}</span>
+            <Card key={c.id} className={`group flex flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${c.activa ? "" : "opacity-60"}`}>
+              <div className={`relative flex items-end justify-between gap-2 bg-gradient-to-br px-3 pb-3 pt-5 text-white sm:px-4 ${colorCategoria(c.id).banda}`}>
+                <Icon name="balon" className="absolute -right-4 -top-4 h-20 w-20 text-white/15 transition-transform duration-500 group-hover:rotate-45" />
+                <div className="relative">
+                  <p className="text-xl font-extrabold leading-tight sm:text-2xl">{c.nombre}</p>
+                  <p className="text-sm font-medium text-white/90">{c.edad_min} a {c.edad_max} años</p>
+                </div>
+                <span className="relative grid min-w-9 place-items-center rounded-xl bg-white/25 px-2 py-1 text-center backdrop-blur" title="Alumnos activos"><span className="text-lg font-extrabold leading-none">{c.alumnos}</span><span className="text-[9px] font-semibold uppercase">alumnos</span></span>
               </div>
-              <p className="text-sm font-medium text-slate-600">{c.edad_min} a {c.edad_max} años</p>
+              <div className="flex flex-1 flex-col p-3 sm:p-4">
               {c.horario && <p className="mt-1 flex items-start gap-1 text-xs text-slate-500"><Icon name="reloj" className="mt-0.5 h-3.5 w-3.5 shrink-0" />{c.horario}</p>}
               {c.entrenador && <p className="text-xs text-slate-500">Entrena: {c.entrenador}</p>}
               {!c.activa && <p className="text-xs font-medium text-amber-700">Inactiva</p>}
@@ -88,6 +93,7 @@ export default function Categorias() {
                 <Button variant="secondary" className="flex-1 !px-2 !py-1.5 !text-xs" onClick={() => setSel(c)}>Editar</Button>
                 <Button variant="ghost" className="!px-2 !py-1.5 !text-xs text-red-600"
                         onClick={() => confirmar(`¿Eliminar la categoría «${c.nombre}»?`, { mensaje: c.alumnos ? `Sus ${c.alumnos} alumnos quedarán «sin categoría».` : undefined, confirmar: "Eliminar", peligro: true }).then((ok) => ok && borrar.mutate(c))}>Borrar</Button>
+              </div>
               </div>
             </Card>
           ))}

@@ -68,7 +68,7 @@ class FotoViewSet(viewsets.ModelViewSet):
 @permission_classes([AllowAny])
 def paginas_publicas(request):
     return Response([
-        {"titulo": p.titulo, "slug": p.slug, "en_menu": p.en_menu}
+        {"titulo": p.titulo, "slug": p.slug, "en_menu": p.en_menu, "clave": p.clave}
         for p in Pagina.objects.filter(visible=True)
     ])
 
