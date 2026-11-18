@@ -207,7 +207,7 @@ export default function Alumnos() {
             </button>
             {!cerrada && (g.alumnos.length === 0
               ? <p className="px-4 py-4 text-sm text-slate-400">Aún no hay alumnos en esta categoría.</p>
-              : <div className="lista-anim grid gap-3 p-3 sm:grid-cols-2 sm:gap-4 sm:p-4 xl:grid-cols-3">{g.alumnos.map((a) => <TarjetaAlumno key={a.id} a={a} onAbrir={() => setFicha(a)} onCobrar={() => setCobrar(a)} />)}</div>)}
+              : <div className="lista-anim grid grid-cols-2 gap-2 p-2 sm:grid-cols-3 sm:gap-3 sm:p-3 lg:grid-cols-4 2xl:grid-cols-5">{g.alumnos.map((a) => <TarjetaAlumno key={a.id} a={a} onAbrir={() => setFicha(a)} onCobrar={() => setCobrar(a)} />)}</div>)}
           </Card>
         );
       })}

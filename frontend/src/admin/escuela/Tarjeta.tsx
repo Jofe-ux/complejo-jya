@@ -28,27 +28,27 @@ export function diasPagados(a: Alumno): number | null {
   return Math.round((new Date(y, m - 1, d).getTime() - hoy.getTime()) / 86_400_000);
 }
 
-function Pago_({ a }: { a: Alumno }) {
+function Pago_({ a, compacto = false }: { a: Alumno; compacto?: boolean }) {
   const dias = diasPagados(a);
   const est = ESTADO_PAGO[a.estado_pago];
   const color = dias == null ? "bg-slate-300" : dias < 0 ? "bg-red-500" : dias <= 5 ? "bg-amber-500" : "bg-emerald-500";
   const texto = dias == null ? "Aún no tiene pagos" : dias < 0 ? `Venció hace ${-dias} ${dias === -1 ? "día" : "días"}` : dias === 0 ? "Vence hoy" : `Quedan ${dias} ${dias === 1 ? "día" : "días"}`;
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-        <span className={`rounded-full px-2 py-0.5 font-semibold ${est.cls}`}>{est.texto}</span>
-        <span className={`font-medium ${dias != null && dias < 0 ? "text-red-600" : dias != null && dias <= 5 ? "text-amber-700" : "text-slate-500"}`}>{texto}</span>
+      <div className={`mb-1 flex items-center justify-between gap-1 ${compacto ? "text-[10px] sm:text-[11px]" : "text-xs"}`}>
+        <span className={`rounded-full px-1.5 py-0.5 font-semibold ${est.cls}`}>{est.texto}</span>
+        <span className={`truncate font-medium ${dias != null && dias < 0 ? "text-red-600" : dias != null && dias <= 5 ? "text-amber-700" : "text-slate-500"}`}>{texto}</span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Días pagados restantes" aria-valuemin={0} aria-valuemax={30} aria-valuenow={Math.max(0, Math.min(30, dias ?? 0))}>
         <div className={`h-full rounded-full transition-all duration-700 ${color}`} style={{ width: `${dias == null || dias < 0 ? (dias == null ? 0 : 100) : Math.max(6, Math.min(100, (dias / 30) * 100))}%` }} />
       </div>
-      {a.pagado_hasta && <p className="mt-1 text-[11px] text-slate-400">Pagado hasta el {fechaDia(a.pagado_hasta)}</p>}
+      {a.pagado_hasta && <p className={`mt-1 text-[11px] text-slate-400 ${compacto ? "hidden lg:block" : ""}`}>Pagado hasta el {fechaDia(a.pagado_hasta)}</p>}
     </div>
   );
 }
 
 function Contacto({ a, grande = false }: { a: Alumno; grande?: boolean }) {
-  const base = `inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition active:scale-95 ${grande ? "px-3 py-2 text-sm" : "h-9 w-9 text-xs"}`;
+  const base = `inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition active:scale-95 ${grande ? "px-3 py-2 text-sm" : "h-8 w-8 text-xs"}`;
   return (
     <>
       <a href={`tel:+${a.tutor_telefono}`} aria-label={`Llamar a ${a.tutor_nombre}`} title="Llamar" onClick={(e) => e.stopPropagation()}
@@ -68,31 +68,28 @@ export function TarjetaAlumno({ a, onAbrir, onCobrar }: { a: Alumno; onAbrir: ()
   return (
     <article onClick={onAbrir} tabIndex={0} role="button" aria-label={`Ver la ficha de ${a.nombre_completo}`}
              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onAbrir(); } }}
-             className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${a.activo ? "" : "opacity-60"}`}>
-      <div className={`relative h-14 bg-gradient-to-r ${c.banda}`}>
-        <Icon name="balon" className="absolute -right-3 -top-3 h-20 w-20 text-white/15 transition-transform duration-500 group-hover:rotate-45" />
-        <span className="absolute left-4 top-6 grid h-14 w-14 place-items-center rounded-2xl bg-white text-lg font-extrabold text-slate-800 shadow-md ring-4 ring-white transition-transform duration-300 group-hover:scale-105">
-          <span className={`grid h-full w-full place-items-center rounded-2xl bg-gradient-to-br ${c.banda} text-white`}>{iniciales(a)}</span>
+             className={`group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${a.activo ? "" : "opacity-60"}`}>
+      <div className={`relative h-9 bg-gradient-to-r sm:h-10 ${c.banda}`}>
+        <Icon name="balon" className="absolute -right-2 -top-3 h-14 w-14 text-white/15 transition-transform duration-500 group-hover:rotate-45" />
+        <span className="absolute right-2 top-1.5 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-700 shadow-sm sm:text-[11px]">{a.edad} años</span>
+        <span className="absolute left-2.5 top-4 grid h-10 w-10 place-items-center rounded-xl bg-white p-0.5 shadow-md transition-transform duration-300 group-hover:scale-105 sm:left-3 sm:h-11 sm:w-11">
+          <span className={`grid h-full w-full place-items-center rounded-[10px] bg-gradient-to-br text-sm font-extrabold text-white ${c.banda}`}>{iniciales(a)}</span>
         </span>
-        <span className="absolute right-3 top-2 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold text-slate-700 shadow-sm">{a.edad} años</span>
       </div>
-      <div className="flex flex-1 flex-col gap-3 px-4 pb-4 pt-9">
-        <div>
-          <h3 className="truncate text-base font-extrabold leading-tight text-slate-900">{a.nombre_completo}</h3>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${c.chip}`}>{a.categoria_nombre ?? "Sin categoría"}</span>
-            {!a.activo && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700">Inactivo</span>}
+      <div className="flex flex-1 flex-col gap-2 px-2.5 pb-2.5 pt-7 sm:px-3 sm:pb-3 sm:pt-8">
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-extrabold leading-tight text-slate-900" title={a.nombre_completo}>{a.nombre_completo}</h3>
+          <div className="mt-1 flex flex-wrap items-center gap-1">
+            <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${c.chip}`}>{a.categoria_nombre ?? "Sin categoría"}</span>
+            {!a.activo && <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">Inactivo</span>}
           </div>
         </div>
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-700">{a.tutor_nombre}</p>
-            <p className="truncate text-xs text-slate-500">{a.tutor_parentesco ? `${a.tutor_parentesco} · ` : ""}+{a.tutor_telefono}</p>
-          </div>
+        <div className="flex items-center justify-between gap-1 rounded-lg bg-slate-50 px-2 py-1.5">
+          <p className="min-w-0 truncate text-xs font-semibold text-slate-600" title={`${a.tutor_nombre} · +${a.tutor_telefono}`}>{a.tutor_nombre}</p>
           <div className="flex shrink-0 gap-1"><Contacto a={a} /></div>
         </div>
-        <Pago_ a={a} />
-        <Button onClick={(e) => { e.stopPropagation(); onCobrar(); }} className="mt-auto w-full !py-2"><Icon name="dinero" className="h-4 w-4" />Cobrar</Button>
+        <Pago_ a={a} compacto />
+        <Button onClick={(e) => { e.stopPropagation(); onCobrar(); }} className="mt-auto w-full !gap-1 !px-2 !py-1.5 !text-xs"><Icon name="dinero" className="h-3.5 w-3.5" />Cobrar</Button>
       </div>
     </article>
   );
