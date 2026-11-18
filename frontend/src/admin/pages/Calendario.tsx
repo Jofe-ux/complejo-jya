@@ -77,7 +77,7 @@ export default function Calendario() {
                 <Icon name="izquierda" className="h-4 w-4" />
               </button>
               <input type="date" aria-label="Fecha" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)}
-                     className="h-full w-[8.75rem] border-x border-slate-200 bg-transparent px-2 text-center text-sm font-medium text-slate-800 focus:bg-emerald-50 focus:outline-none" />
+                     className="flex h-full w-[8.75rem] items-center justify-center border-x border-slate-200 bg-transparent !py-0 px-2 text-center text-sm font-medium !leading-10 text-slate-800 focus:bg-emerald-50 focus:outline-none" />
               <button type="button" onClick={() => setFecha(sumarDias(fecha, 1))} aria-label="Día siguiente" title="Día siguiente"
                       className="grid h-full w-10 place-items-center text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 active:scale-90">
                 <Icon name="derecha" className="h-4 w-4" />

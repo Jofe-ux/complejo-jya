@@ -132,18 +132,22 @@ export default function Clientes() {
   return (
     <>
       <PageHeader title="Clientes" subtitle="Se registran solos cuando reservan, o puedes agregarlos tú."
-                  actions={<Button onClick={() => setSel("nuevo")}>+ Nuevo cliente</Button>} />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input className={`${inputCls} max-w-md flex-1`} placeholder="Buscar por nombre, celular o CI" value={q}
+                  actions={
+                    <>
+            <div className="inline-flex shrink-0 rounded-xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Estado del cliente">
+              {([["activos", "Activos"], ["archivados", "Archivados"]] as const).map(([k, l]) => (
+                <button key={k} type="button" role="tab" aria-selected={estado === k} onClick={() => { setEstado(k); setPage(1); }}
+                        className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${estado === k ? "bg-emerald-600 text-white shadow" : "text-slate-600 hover:bg-slate-100"}`}>
+                  {l}
+                </button>
+              ))}
+            </div>
+                      <Button onClick={() => setSel("nuevo")}>+ Nuevo cliente</Button>
+                    </>
+                  } />
+      <div className="mb-4">
+        <input className={`${inputCls} w-full`} placeholder="Buscar por nombre, celular o CI" value={q}
                onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label="Buscar cliente" />
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Estado del cliente">
-          {([["activos", "Activos"], ["archivados", "Archivados"]] as const).map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={estado === k} onClick={() => { setEstado(k); setPage(1); }}
-                    className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${estado === k ? "bg-emerald-600 text-white shadow" : "text-slate-600 hover:bg-slate-100"}`}>
-              {l}
-            </button>
-          ))}
-        </div>
       </div>
       {isLoading ? <Loading /> : !data || data.results.length === 0 ? (
         <Card><Empty icon="users">{estado === "archivados" ? "No hay clientes archivados." : "No se encontraron clientes."}</Empty></Card>
